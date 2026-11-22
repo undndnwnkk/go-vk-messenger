@@ -3,7 +3,7 @@ import { Navigate, type RouteObject } from "react-router";
 import { GuestOnly, RequireAuth } from "./auth/RouteGuards";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { RegisterPage } from "./pages/auth/RegisterPage";
-import { ChatPage } from "./pages/chats/ChatPage";
+import { ChatRoute } from "./pages/chats/ChatPage";
 import { ChatsLayout } from "./pages/chats/ChatsLayout";
 import { NoChatSelected } from "./pages/chats/NoChatSelected";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -25,7 +25,7 @@ export const routes: RouteObject[] = [
         element: <ChatsLayout />,
         children: [
           { index: true, element: <NoChatSelected /> },
-          { path: ":id", element: <ChatPage /> },
+          { path: ":id", element: <ChatRoute /> },
         ],
       },
     ],

@@ -11,3 +11,4 @@ export type TokenResponse = Schemas["TokenResponse"];
 export type ErrorResponse = Schemas["Error"];
 export type UserSummary = Schemas["UserSummary"];
 export type ChatLastMessage = Schemas["ChatLastMessage"];
+export type ChatMuteState = Schemas["ChatMuteState"];

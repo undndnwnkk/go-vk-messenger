@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
 import { queryKeys } from "./queries";
+import type { Chat, ChatMuteState } from "./types";
 
 function useInvalidateAfterChatCreated() {
   const queryClient = useQueryClient();
@@ -43,5 +44,33 @@ export function useMarkChatRead() {
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.chats, exact: true }),
+  });
+}
+
+function withMuteState(chat: Chat, state: ChatMuteState): Chat {
+  if (chat.id !== state.chat_id || chat.mute_version > state.mute_version) {
+    return chat;
+  }
+  return { ...chat, muted: state.muted, mute_version: state.mute_version };
+}
+
+export function useSetChatMute(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (muted: boolean) =>
+      unwrap(
+        api.PATCH("/api/v1/chats/{chatID}/mute", {
+          params: { path: { chatID: chatId } },
+          body: { muted },
+        }),
+      ),
+    onSuccess: (state) => {
+      queryClient.setQueryData<Chat>(queryKeys.chat(chatId), (chat) =>
+        chat ? withMuteState(chat, state) : chat,
+      );
+      queryClient.setQueryData<Chat[]>(queryKeys.chats, (chats) =>
+        chats?.map((chat) => withMuteState(chat, state)),
+      );
+    },
   });
 }
