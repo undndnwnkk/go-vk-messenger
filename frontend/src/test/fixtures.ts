@@ -1,4 +1,4 @@
-import type { Chat, User } from "../api/types";
+import type { Chat, Message, User } from "../api/types";
 
 export const me: User = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -17,6 +17,25 @@ export function makeChat(overrides: Partial<Chat> & Pick<Chat, "id" | "type">): 
     unread_count: 0,
     muted: false,
     mute_version: 0,
+    ...overrides,
+  };
+}
+
+export function makeMessage(
+  overrides: Partial<Message> & Pick<Message, "id" | "chat_id">,
+): Message {
+  return {
+    sender_id: alice.id,
+    content: "Hello",
+    created_at: new Date().toISOString(),
+    edited: false,
+    edited_at: null,
+    deleted: false,
+    deleted_at: null,
+    reply_to_message_id: null,
+    reply_to: null,
+    reactions_version: 0,
+    reactions: [],
     ...overrides,
   };
 }

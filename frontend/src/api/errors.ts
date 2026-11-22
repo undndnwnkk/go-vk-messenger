@@ -45,6 +45,9 @@ const friendlyMessages: Record<string, string> = {
   invalid_password: "Use 8 to 72 characters.",
   rate_limited: "You're sending messages too fast. Wait a moment.",
   chat_not_found: "This chat doesn't exist or you're not a member.",
+  user_not_found: "This user doesn't exist anymore.",
+  invalid_title: "Use 1 to 100 characters for the group name.",
+  same_user: "You can't start a chat with yourself.",
   service_unavailable: "The service is temporarily unavailable. Try again shortly.",
   internal_error: "Something went wrong on our side. Try again.",
 };
