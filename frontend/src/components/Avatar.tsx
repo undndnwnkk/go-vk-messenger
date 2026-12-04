@@ -1,25 +1,11 @@
-const palette = [
-  "bg-av1-bg text-av1-fg",
-  "bg-av2-bg text-av2-fg",
-  "bg-av3-bg text-av3-fg",
-  "bg-av4-bg text-av4-fg",
-  "bg-av5-bg text-av5-fg",
-  "bg-av6-bg text-av6-fg",
-] as const;
+import { avatarColors } from "../lib/avatarPalette";
 
 const sizes = {
   xs: "size-avatar-xs text-[10px]",
+  sm: "size-avatar-sm text-[12px]",
   md: "size-avatar-md text-[14px]",
   lg: "size-avatar-lg text-[16px]",
 } as const;
-
-function paletteFor(seed: string): string {
-  let hash = 0;
-  for (const char of seed) {
-    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  }
-  return palette[hash % palette.length] ?? palette[0];
-}
 
 function initialsOf(name: string): string {
   const [first = "", second] = name
@@ -43,7 +29,7 @@ export function Avatar({ seed, name, shape = "round", size = "lg" }: AvatarProps
   return (
     <div
       aria-hidden="true"
-      className={`flex flex-none items-center justify-center font-heading font-semibold tracking-[0.02em] ${sizes[size]} ${radius} ${paletteFor(seed)}`}
+      className={`flex flex-none items-center justify-center font-heading font-semibold tracking-[0.02em] ${sizes[size]} ${radius} ${avatarColors(seed)}`}
     >
       {initialsOf(name)}
     </div>

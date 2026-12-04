@@ -1,17 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router";
 
+import { flattenMessages } from "../../api/cache";
 import { errorMessage, isApiError } from "../../api/errors";
 import { useMarkChatRead, useSetChatMute } from "../../api/mutations";
-import { chatQuery, messagesQuery } from "../../api/queries";
+import { chatQuery, membersQuery, messagesQuery } from "../../api/queries";
 import { useAuth } from "../../auth/useAuth";
-import { Avatar } from "../../components/Avatar";
 import { ErrorState } from "../../components/ErrorState";
 import { Icon } from "../../components/Icon";
-import { MenuButton } from "../../components/MenuButton";
 import { StatePanel } from "../../components/StatePanel";
-import { chatAvatarSeed, chatSubtitle, chatTitle } from "../../lib/chat";
+import { useDocumentVisible } from "../../lib/useDocumentVisible";
+import { useOutboxEntries, useRealtime } from "../../realtime/useRealtime";
+import { ChatHeader } from "./ChatHeader";
+import { Composer } from "./Composer";
+import { buildFeed } from "./feed";
 import { MessageList } from "./MessageList";
 
 function isMissingChat(error: unknown): boolean {
@@ -21,7 +24,7 @@ function isMissingChat(error: unknown): boolean {
 function MessageSkeleton() {
   const widths = ["w-2/5", "w-1/2", "w-1/3", "w-3/5", "w-1/4"];
   return (
-    <div aria-hidden="true" className="flex flex-col gap-3">
+    <div aria-hidden="true" className="flex flex-col gap-3 pt-6">
       {widths.map((width, index) => (
         <div key={width} className={`flex ${index % 2 === 0 ? "justify-start" : "justify-end"}`}>
           <div className={`h-10 animate-pulse rounded-lg bg-skeleton ${width}`} />
@@ -38,17 +41,57 @@ export function ChatRoute() {
 
 function ChatPage({ id }: { id: string }) {
   const { user } = useAuth();
+  const currentUserId = user?.id ?? "";
   const chat = useQuery(chatQuery(id));
-  const messages = useQuery(messagesQuery(id));
+  const isGroup = chat.data?.type === "group";
+  const members = useQuery({ ...membersQuery(id), enabled: isGroup });
+  const messages = useInfiniteQuery(messagesQuery(id));
+  const pending = useOutboxEntries(id);
+  const { send, retry } = useRealtime();
   const { mutate: markRead } = useMarkChatRead();
   const setMute = useSetChatMute(id);
-  const newestMessageId = messages.data?.messages[0]?.id;
+  const visible = useDocumentVisible();
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const serverMessages = useMemo(() => flattenMessages(messages.data), [messages.data]);
+  const newestMessageId = serverMessages[0]?.id;
+  const lastReadId = chat.data?.last_read_message_id ?? 0;
+  const unread = chat.data?.unread_count ?? 0;
 
   useEffect(() => {
-    if (newestMessageId !== undefined) {
-      markRead({ chatId: id, messageId: newestMessageId });
+    if (!visible || newestMessageId === undefined) {
+      return;
     }
-  }, [id, newestMessageId, markRead]);
+    if (unread === 0 && lastReadId >= newestMessageId) {
+      return;
+    }
+    markRead({ chatId: id, messageId: newestMessageId });
+  }, [id, visible, newestMessageId, unread, lastReadId, markRead]);
+
+  const peer = chat.data?.peer;
+  const names = useMemo(() => {
+    const map = new Map<string, string>();
+    if (peer) {
+      map.set(peer.id, peer.username);
+    }
+    for (const member of members.data ?? []) {
+      map.set(member.user_id, member.username);
+    }
+    return map;
+  }, [peer, members.data]);
+  const nameOf = useCallback((userId: string) => names.get(userId) ?? "Member", [names]);
+
+  const rows = useMemo(
+    () => buildFeed(serverMessages, pending, currentUserId),
+    [serverMessages, pending, currentUserId],
+  );
+
+  const handleSend = (content: string) => {
+    send({ chatId: id, content });
+    if (scroller.current !== null) {
+      scroller.current.scrollTop = 0;
+    }
+  };
 
   if (chat.isError) {
     if (isMissingChat(chat.error)) {
@@ -78,8 +121,6 @@ function ChatPage({ id }: { id: string }) {
     );
   }
 
-  const title = chat.data ? chatTitle(chat.data) : "";
-
   let body;
   if (messages.isPending) {
     body = <MessageSkeleton />;
@@ -93,70 +134,33 @@ function ChatPage({ id }: { id: string }) {
         retryLabel="Retry"
       />
     );
-  } else if (messages.data.messages.length === 0) {
-    body = <p className="py-10 text-center text-base text-text-3">No messages yet.</p>;
+  } else if (rows.length === 0) {
+    body = <p className="py-10 text-center text-base text-text-3">No messages yet. Say hello!</p>;
   } else {
-    body = <MessageList messages={messages.data.messages} currentUserId={user?.id} />;
+    body = (
+      <MessageList
+        rows={rows}
+        isGroup={isGroup}
+        currentUserId={currentUserId}
+        nameOf={nameOf}
+        onRetry={retry}
+        hasOlder={messages.hasNextPage}
+        loadingOlder={messages.isFetchingNextPage}
+        olderFailed={messages.isFetchNextPageError}
+        onLoadOlder={() => void messages.fetchNextPage()}
+      />
+    );
   }
 
   return (
     <>
-      <header className="flex h-header-mobile flex-none items-center gap-3 border-b border-border bg-surface pr-3 pl-2 desk:h-header desk:pl-6">
-        <Link
-          to="/chats"
-          aria-label="Back to chats"
-          className="flex size-touch flex-none items-center justify-center rounded-md text-text-2 desk:hidden"
-        >
-          <Icon name="back" />
-        </Link>
-        {chat.data ? (
-          <Avatar
-            seed={chatAvatarSeed(chat.data)}
-            name={title}
-            size="md"
-            shape={chat.data.type === "group" ? "square" : "round"}
-          />
-        ) : (
-          <div className="size-avatar-md flex-none animate-pulse rounded-md bg-skeleton" />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="m-0 truncate text-[16px] leading-[22px] font-semibold">{title}</h1>
-            {chat.data?.muted && (
-              <span className="flex-none text-text-3">
-                <Icon name="muted" size={16} />
-                <span className="sr-only">Muted</span>
-              </span>
-            )}
-          </div>
-          {chat.data && <div className="text-sm text-text-3">{chatSubtitle(chat.data)}</div>}
-        </div>
-        {chat.data && (
-          <MenuButton
-            label="More options"
-            icon="more"
-            actions={[
-              chat.data.muted
-                ? {
-                    id: "unmute",
-                    label: "Unmute notifications",
-                    icon: "bell",
-                    onSelect: () => {
-                      setMute.mutate(false);
-                    },
-                  }
-                : {
-                    id: "mute",
-                    label: "Mute notifications",
-                    icon: "muted",
-                    onSelect: () => {
-                      setMute.mutate(true);
-                    },
-                  },
-            ]}
-          />
-        )}
-      </header>
+      <ChatHeader
+        chat={chat.data}
+        memberCount={members.data?.length}
+        onMuteChange={(muted) => {
+          setMute.mutate(muted);
+        }}
+      />
       {setMute.isError && (
         <div
           role="alert"
@@ -178,11 +182,13 @@ function ChatPage({ id }: { id: string }) {
         </div>
       )}
       <div
+        ref={scroller}
         aria-busy={messages.isPending}
         className="flex min-h-0 flex-1 [scrollbar-width:thin] flex-col-reverse overflow-y-auto"
       >
         <div className="mx-auto w-full max-w-content px-4 pb-3 desk:px-6">{body}</div>
       </div>
+      {chat.data && <Composer onSend={handleSend} />}
     </>
   );
 }

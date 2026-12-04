@@ -6,6 +6,7 @@ import { Logo } from "../../components/Logo";
 import { SearchField } from "../../components/SearchField";
 import { AccountFooter } from "./AccountFooter";
 import { ChatList } from "./ChatList";
+import { ConnectionBanner } from "./ConnectionBanner";
 import { NewChatDialog, type NewChatMode } from "./new/NewChatDialog";
 
 export function ChatsLayout() {
@@ -13,39 +14,42 @@ export function ChatsLayout() {
   const [filter, setFilter] = useState("");
   const [newChatMode, setNewChatMode] = useState<NewChatMode | null>(null);
   return (
-    <div className="flex h-full overflow-hidden bg-bg-app">
-      <aside
-        className={`${chatOpen ? "hidden desk:flex" : "flex"} w-full flex-none flex-col bg-surface desk:w-list desk:border-r desk:border-border`}
-      >
-        <header className="flex h-header-mobile flex-none items-center gap-2 pr-3 pl-5 desk:h-header">
-          <Logo size="md" />
-          <span className="flex-1" />
-          <IconButton
-            label="New chat"
-            icon="compose"
-            onClick={() => {
-              setNewChatMode("direct");
-            }}
-          />
-        </header>
-        <div className="flex-none px-4 pb-2">
-          <SearchField
-            label="Search chats"
-            placeholder="Search chats"
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-            }}
-          />
-        </div>
-        <ChatList filter={filter} onNewChat={setNewChatMode} />
-        <AccountFooter />
-      </aside>
-      <main
-        className={`${chatOpen ? "flex" : "hidden desk:flex"} min-w-0 flex-1 flex-col bg-chat-bg`}
-      >
-        <Outlet />
-      </main>
+    <div className="flex h-full flex-col overflow-hidden bg-bg-app">
+      <ConnectionBanner />
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className={`${chatOpen ? "hidden desk:flex" : "flex"} w-full flex-none flex-col bg-surface desk:w-list desk:border-r desk:border-border`}
+        >
+          <header className="flex h-header-mobile flex-none items-center gap-2 pr-3 pl-5 desk:h-header">
+            <Logo size="md" />
+            <span className="flex-1" />
+            <IconButton
+              label="New chat"
+              icon="compose"
+              onClick={() => {
+                setNewChatMode("direct");
+              }}
+            />
+          </header>
+          <div className="flex-none px-4 pb-2">
+            <SearchField
+              label="Search chats"
+              placeholder="Search chats"
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+              }}
+            />
+          </div>
+          <ChatList filter={filter} onNewChat={setNewChatMode} />
+          <AccountFooter />
+        </aside>
+        <main
+          className={`${chatOpen ? "flex" : "hidden desk:flex"} min-w-0 flex-1 flex-col bg-chat-bg`}
+        >
+          <Outlet />
+        </main>
+      </div>
       <NewChatDialog
         mode={newChatMode}
         onClose={() => {

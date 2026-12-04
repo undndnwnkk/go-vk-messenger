@@ -82,6 +82,34 @@ const icons = {
       <path d="M4 4l16 16" />
     </>
   ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  send: (
+    <>
+      <path d="M12 19V6" />
+      <path d="M6.5 11.5L12 6l5.5 5.5" />
+    </>
+  ),
+  reply: (
+    <>
+      <path d="M9.5 6L4 11.5 9.5 17" />
+      <path d="M4.5 11.5H14a6 6 0 016 6v1" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M5 7h14" />
+      <path d="M10 7V5h4v2" />
+      <path d="M7 7l.8 11.2A2 2 0 009.8 20h4.4a2 2 0 002-1.8L17 7" />
+      <path d="M10.5 11v5M13.5 11v5" />
+    </>
+  ),
+  spinner: <path d="M12 3.5a8.5 8.5 0 108.5 8.5" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof icons;

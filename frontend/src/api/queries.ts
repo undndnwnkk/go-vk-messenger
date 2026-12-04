@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
 
@@ -44,15 +44,23 @@ export function chatQuery(chatId: string) {
 }
 
 export function messagesQuery(chatId: string) {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: queryKeys.messages(chatId),
-    queryFn: ({ signal }) =>
+    queryFn: ({ pageParam, signal }) =>
       unwrap(
         api.GET("/api/v1/chats/{chatID}/messages", {
-          params: { path: { chatID: chatId }, query: { limit: MESSAGES_PAGE_SIZE } },
+          params: {
+            path: { chatID: chatId },
+            query:
+              pageParam === undefined
+                ? { limit: MESSAGES_PAGE_SIZE }
+                : { limit: MESSAGES_PAGE_SIZE, before_id: pageParam },
+          },
           signal,
         }),
       ),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
   });
 }
 

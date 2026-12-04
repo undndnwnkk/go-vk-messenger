@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
 
+import { realtimeServer } from "./realtime";
 import { server } from "./server";
 
 Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -27,6 +28,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  realtimeServer.reset();
   localStorage.clear();
   sessionStorage.clear();
 });
