@@ -225,6 +225,25 @@ test("acks resolve sends in order and errors reject the matching send", async ()
   await expect(second).rejects.toMatchObject({ code: "rate_limited", message: "slow down" });
 });
 
+test("replies carrying client_message_id settle the matching send in any order", async () => {
+  const { client, last } = setup();
+  client.start();
+  last().open();
+
+  const first = client.sendMessage({ chat_id: "chat-1", content: "one", client_message_id: "a" });
+  const second = client.sendMessage({ chat_id: "chat-1", content: "two", client_message_id: "b" });
+
+  last().receive({ type: "message_ack", data: { ...message, client_message_id: "b" } });
+  last().receive({
+    type: "error",
+    client_message_id: "a",
+    error: { code: "message_too_long", message: "too long" },
+  });
+
+  await expect(second).resolves.toEqual(message);
+  await expect(first).rejects.toMatchObject({ code: "message_too_long" });
+});
+
 test("a send without a connection is rejected right away", async () => {
   const { client } = setup();
   await expect(client.sendMessage({ chat_id: "chat-1", content: "hi" })).rejects.toMatchObject({

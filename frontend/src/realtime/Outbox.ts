@@ -30,22 +30,21 @@ export interface EnqueueInput {
   chatId: string;
   content: string;
   replyToMessageId?: number | null;
-  afterId: number;
 }
 
-type Phase = "queued" | "inflight" | "unconfirmed" | "failed";
+type Phase = "queued" | "inflight" | "failed";
 
 interface Item {
   entry: OutboxEntry;
   phase: Phase;
-  afterId: number;
 }
 
-let sequence = 0;
-
-function defaultId(): string {
-  sequence += 1;
-  return `local-${Date.now().toString(36)}-${sequence.toString()}`;
+export function createClientMessageId(): string {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export class Outbox {
@@ -56,13 +55,12 @@ export class Outbox {
 
   private items: Item[] = [];
   private snapshot: readonly OutboxEntry[] = [];
-  private reconciling = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(options: OutboxOptions) {
     this.transport = options.transport;
     this.onDelivered = options.onDelivered;
-    this.createId = options.createId ?? defaultId;
+    this.createId = options.createId ?? createClientMessageId;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -86,7 +84,6 @@ export class Outbox {
         error: null,
       },
       phase: "queued",
-      afterId: input.afterId,
     });
     this.publish();
     this.flush();
@@ -102,13 +99,22 @@ export class Outbox {
     this.flush();
   }
 
+  discard(localId: string): void {
+    const item = this.find(localId);
+    if (item?.phase !== "failed") {
+      return;
+    }
+    this.items = this.items.filter((candidate) => candidate !== item);
+    this.publish();
+  }
+
   clear(): void {
     this.items = [];
     this.publish();
   }
 
   flush(): void {
-    if (this.reconciling || !this.transport.isOpen()) {
+    if (!this.transport.isOpen()) {
       return;
     }
     for (const item of this.items) {
@@ -118,59 +124,6 @@ export class Outbox {
     }
   }
 
-  async reconcile(
-    currentUserId: string,
-    lookup: (chatId: string) => Promise<readonly Message[]>,
-  ): Promise<void> {
-    const unconfirmed = this.items.filter((item) => item.phase === "unconfirmed");
-    if (unconfirmed.length === 0) {
-      this.flush();
-      return;
-    }
-    this.reconciling = true;
-    try {
-      const claimed = new Set<number>();
-      const chatIds = [...new Set(unconfirmed.map((item) => item.entry.chatId))];
-      const histories = new Map<string, readonly Message[]>();
-      await Promise.all(
-        chatIds.map(async (chatId) => {
-          try {
-            histories.set(chatId, await lookup(chatId));
-          } catch {
-            histories.set(chatId, []);
-          }
-        }),
-      );
-      for (const item of unconfirmed) {
-        if (!this.items.includes(item) || item.phase !== "unconfirmed") {
-          continue;
-        }
-        const history = histories.get(item.entry.chatId) ?? [];
-        const delivered = history
-          .filter(
-            (message) =>
-              message.sender_id === currentUserId &&
-              message.id > item.afterId &&
-              message.content === item.entry.content &&
-              !claimed.has(message.id),
-          )
-          .reduce<Message | null>(
-            (best, message) => (best === null || message.id < best.id ? message : best),
-            null,
-          );
-        if (delivered === null) {
-          this.update(item, "queued", null);
-        } else {
-          claimed.add(delivered.id);
-          this.deliver(item, delivered);
-        }
-      }
-    } finally {
-      this.reconciling = false;
-    }
-    this.flush();
-  }
-
   private send(item: Item): void {
     this.update(item, "inflight", null);
     this.transport
@@ -178,6 +131,7 @@ export class Outbox {
         chat_id: item.entry.chatId,
         content: item.entry.content,
         reply_to_message_id: item.entry.replyToMessageId,
+        client_message_id: item.entry.localId,
       })
       .then(
         (message) => {
@@ -187,17 +141,19 @@ export class Outbox {
           if (!this.items.includes(item)) {
             return;
           }
-          if (isApiError(error) && error.code === CONNECTION_LOST) {
-            this.update(item, "unconfirmed", null);
-          } else if (isApiError(error) && error.code === NOT_CONNECTED) {
+          if (
+            isApiError(error) &&
+            (error.code === CONNECTION_LOST || error.code === NOT_CONNECTED)
+          ) {
             this.update(item, "queued", null);
-          } else {
-            this.update(
-              item,
-              "failed",
-              isApiError(error) ? error : new ApiError(0, UNKNOWN_ERROR, "Message was not sent"),
-            );
+            this.flush();
+            return;
           }
+          this.update(
+            item,
+            "failed",
+            isApiError(error) ? error : new ApiError(0, UNKNOWN_ERROR, "Message was not sent"),
+          );
         },
       );
   }

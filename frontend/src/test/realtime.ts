@@ -17,6 +17,7 @@ class FakeRealtimeServer {
   autoAck = true;
   private held: { client: Client; frame: SendFrame }[] = [];
   private nextId = 1000;
+  private savedByClientId = new Map<string, Message>();
 
   readonly handler = realtimeLink.addEventListener("connection", ({ client }) => {
     this.connections += 1;
@@ -40,26 +41,63 @@ class FakeRealtimeServer {
     });
   });
 
-  sentMessages(): SendFrame["data"][] {
-    return this.received
-      .filter((frame): frame is SendFrame => frame.type === "send_message")
-      .map((frame) => frame.data);
+  sentFrames(): SendFrame[] {
+    return this.received.filter((frame): frame is SendFrame => frame.type === "send_message");
+  }
+
+  sentMessages(): { chat_id: string; content: string; reply_to_message_id: number | null }[] {
+    return this.sentFrames().map(({ data }) => ({
+      chat_id: data.chat_id,
+      content: data.content,
+      reply_to_message_id: data.reply_to_message_id ?? null,
+    }));
   }
 
   message(frame: SendFrame): Message {
+    const clientId = frame.data.client_message_id;
+    const existing = clientId === undefined ? undefined : this.savedByClientId.get(clientId);
+    if (existing !== undefined) {
+      return existing;
+    }
     this.nextId += 1;
-    return makeMessage({
+    const message = makeMessage({
       id: this.nextId,
       chat_id: frame.data.chat_id,
       sender_id: me.id,
       content: frame.data.content,
     });
+    if (clientId !== undefined) {
+      this.savedByClientId.set(clientId, message);
+    }
+    return message;
   }
 
-  ack(client: Client, frame: SendFrame): Message {
+  ackEvent(frame: SendFrame): WsServerEvent {
     const message = this.message(frame);
-    client.send(JSON.stringify({ type: "message_ack", data: message }));
-    return message;
+    return frame.data.client_message_id === undefined
+      ? { type: "message_ack", data: message }
+      : {
+          type: "message_ack",
+          data: { ...message, client_message_id: frame.data.client_message_id },
+        };
+  }
+
+  errorEvent(frame: SendFrame, code: string, message = code): WsServerEvent {
+    return frame.data.client_message_id === undefined
+      ? { type: "error", error: { code, message } }
+      : {
+          type: "error",
+          client_message_id: frame.data.client_message_id,
+          error: { code, message },
+        };
+  }
+
+  saveWithoutAck(frame: SendFrame): Message {
+    return this.message(frame);
+  }
+
+  ack(client: Client, frame: SendFrame): void {
+    client.send(JSON.stringify(this.ackEvent(frame)));
   }
 
   releaseHeld(reply: (frame: SendFrame) => WsServerEvent): void {
@@ -90,6 +128,7 @@ class FakeRealtimeServer {
     this.autoAck = true;
     this.held = [];
     this.nextId = 1000;
+    this.savedByClientId = new Map();
   }
 }
 

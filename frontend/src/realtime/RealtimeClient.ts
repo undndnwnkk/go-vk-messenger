@@ -40,6 +40,7 @@ export interface OpenInfo {
 }
 
 interface PendingAck {
+  clientMessageId: string | null;
   resolve: (message: Message) => void;
   reject: (error: ApiError) => void;
 }
@@ -190,7 +191,7 @@ export class RealtimeClient {
     }
     const frame: WsClientEvent = { type: "send_message", data: input };
     return new Promise<Message>((resolve, reject) => {
-      this.awaitingAck.push({ resolve, reject });
+      this.awaitingAck.push({ clientMessageId: input.client_message_id ?? null, resolve, reject });
       this.write(frame);
     });
   }
@@ -251,13 +252,25 @@ export class RealtimeClient {
       return;
     }
     if (event.type === "message_ack") {
-      this.awaitingAck.shift()?.resolve(event.data);
+      const { client_message_id: clientMessageId, ...message } = event.data;
+      this.takeAwaitingAck(clientMessageId)?.resolve(message);
     } else if (event.type === "error") {
-      this.awaitingAck.shift()?.reject(connectionError(event.error.code, event.error.message));
+      this.takeAwaitingAck(event.client_message_id)?.reject(
+        connectionError(event.error.code, event.error.message),
+      );
     }
     for (const listener of this.eventListeners) {
       listener(event);
     }
+  }
+
+  private takeAwaitingAck(clientMessageId: string | undefined): PendingAck | undefined {
+    const index = this.awaitingAck.findIndex((entry) =>
+      clientMessageId === undefined
+        ? entry.clientMessageId === null
+        : entry.clientMessageId === clientMessageId,
+    );
+    return index === -1 ? undefined : this.awaitingAck.splice(index, 1)[0];
   }
 
   private handleClose(): void {

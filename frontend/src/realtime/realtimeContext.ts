@@ -14,6 +14,7 @@ export interface RealtimeContextValue {
   outbox: Outbox | null;
   send: (input: SendInput) => void;
   retry: (localId: string) => void;
+  discard: (localId: string) => void;
 }
 
 export const RealtimeContext = createContext<RealtimeContextValue | null>(null);

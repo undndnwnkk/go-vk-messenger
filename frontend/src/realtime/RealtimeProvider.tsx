@@ -1,10 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
-import { flattenMessages } from "../api/cache";
 import { API_URL } from "../api/client";
-import { messagesQuery, queryKeys } from "../api/queries";
-import type { User } from "../api/types";
+import { queryKeys } from "../api/queries";
 import { readToken } from "../auth/tokenStore";
 import { useAuth } from "../auth/useAuth";
 import { applyDeliveredMessage, applyServerEvent } from "./applyServerEvent";
@@ -61,28 +59,15 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
     }
     const { client, outbox } = runtime;
 
-    const resync = async (reconnected: boolean) => {
-      if (reconnected) {
-        await queryClient.invalidateQueries({ queryKey: queryKeys.chats });
-      }
-      const me = queryClient.getQueryData<User>(queryKeys.me);
-      if (me === undefined) {
-        outbox.flush();
-        return;
-      }
-      await outbox.reconcile(me.id, async (chatId) =>
-        flattenMessages(
-          await queryClient.infiniteQuery({ ...messagesQuery(chatId), staleTime: 0 }),
-        ),
-      );
-    };
-
     const unsubscribers = [
       client.onEvent((event) => {
         applyServerEvent(queryClient, event);
       }),
       client.onOpen(({ reconnected }) => {
-        void resync(reconnected);
+        outbox.flush();
+        if (reconnected) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.chats });
+        }
       }),
     ];
     const reconnect = () => {
@@ -116,19 +101,16 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
       status,
       outbox,
       send: (input: SendInput) => {
-        if (outbox === null) {
-          return;
-        }
-        const newest = flattenMessages(
-          queryClient.getQueryData(messagesQuery(input.chatId).queryKey),
-        )[0];
-        outbox.enqueue({ ...input, afterId: newest?.id ?? 0 });
+        outbox?.enqueue(input);
       },
       retry: (localId: string) => {
         outbox?.retry(localId);
       },
+      discard: (localId: string) => {
+        outbox?.discard(localId);
+      },
     };
-  }, [runtime, status, queryClient]);
+  }, [runtime, status]);
 
   return <RealtimeContext value={value}>{children}</RealtimeContext>;
 }

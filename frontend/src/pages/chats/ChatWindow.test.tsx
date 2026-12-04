@@ -70,10 +70,7 @@ test("sending shows the message as sending until the server acknowledges it", as
     { chat_id: direct.id, content: "Hi Bob", reply_to_message_id: null },
   ]);
 
-  realtimeServer.releaseHeld((frame) => ({
-    type: "message_ack",
-    data: realtimeServer.message(frame),
-  }));
+  realtimeServer.releaseHeld((frame) => realtimeServer.ackEvent(frame));
 
   await waitFor(() => {
     expect(within(feed()).getByText("Sent")).toBeInTheDocument();
@@ -106,10 +103,9 @@ test("a rejected message shows Not sent and Retry sends it again", async () => {
   await waitFor(() => {
     expect(realtimeServer.sentMessages()).toHaveLength(1);
   });
-  realtimeServer.releaseHeld(() => ({
-    type: "error",
-    error: { code: "rate_limited", message: "too many messages" },
-  }));
+  realtimeServer.releaseHeld((frame) =>
+    realtimeServer.errorEvent(frame, "rate_limited", "too many messages"),
+  );
 
   expect(await within(feed()).findByText("Not sent")).toBeInTheDocument();
   realtimeServer.autoAck = true;
@@ -231,7 +227,7 @@ test("a dropped connection shows the banner, keeps the composer and catches up",
   });
 });
 
-test("a message whose ack was lost is not sent twice after reconnecting", async () => {
+test("a message whose ack was lost is resent with the same id and shown once", async () => {
   const user = userEvent.setup();
   let history: Message[] = [];
   mockChatApi(direct, () => ({ messages: history }));
@@ -244,11 +240,13 @@ test("a message whose ack was lost is not sent twice after reconnecting", async 
 
   await user.type(screen.getByRole("textbox", { name: "Message" }), "Saved anyway{Enter}");
   await waitFor(() => {
-    expect(realtimeServer.sentMessages()).toHaveLength(1);
+    expect(realtimeServer.sentFrames()).toHaveLength(1);
   });
-  history = [
-    makeMessage({ id: 40, chat_id: direct.id, sender_id: me.id, content: "Saved anyway" }),
-  ];
+  const [frame] = realtimeServer.sentFrames();
+  if (frame === undefined) {
+    throw new Error("no frame");
+  }
+  history = [realtimeServer.saveWithoutAck(frame)];
   realtimeServer.autoAck = true;
   realtimeServer.dropAll();
 
@@ -259,7 +257,9 @@ test("a message whose ack was lost is not sent twice after reconnecting", async 
     expect(within(feed()).getByText("Sent")).toBeInTheDocument();
   });
   expect(within(feed()).getAllByText("Saved anyway")).toHaveLength(1);
-  expect(realtimeServer.sentMessages()).toHaveLength(1);
+  const ids = realtimeServer.sentFrames().map((sent) => sent.data.client_message_id);
+  expect(ids).toHaveLength(2);
+  expect(new Set(ids).size).toBe(1);
 });
 
 test("older messages load from the cursor", async () => {
