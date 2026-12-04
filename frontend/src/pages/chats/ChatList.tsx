@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { KeyboardEvent } from "react";
 
 import { chatsQuery } from "../../api/queries";
 import { useAuth } from "../../auth/useAuth";
@@ -44,6 +45,26 @@ function SkeletonRows() {
 interface ChatListProps {
   filter: string;
   onNewChat: (mode: NewChatMode) => void;
+}
+
+function moveFocus(event: KeyboardEvent<HTMLElement>) {
+  const links = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a[href]"));
+  const index = links.indexOf(document.activeElement as HTMLElement);
+  if (index === -1) {
+    return;
+  }
+  const targets: Record<string, number> = {
+    ArrowDown: Math.min(links.length - 1, index + 1),
+    ArrowUp: Math.max(0, index - 1),
+    Home: 0,
+    End: links.length - 1,
+  };
+  const next = targets[event.key];
+  if (next === undefined) {
+    return;
+  }
+  event.preventDefault();
+  links[next]?.focus();
 }
 
 export function ChatList({ filter, onNewChat }: ChatListProps) {
@@ -99,7 +120,13 @@ export function ChatList({ filter, onNewChat }: ChatListProps) {
           No chats match “{filter.trim()}”.
         </p>
       ) : (
-        chats.map((chat) => <ChatRow key={chat.id} chat={chat} currentUserId={user?.id} />)
+        <ul className="m-0 flex list-none flex-col p-0" onKeyDown={moveFocus}>
+          {chats.map((chat) => (
+            <li key={chat.id} className="flex flex-none flex-col">
+              <ChatRow chat={chat} currentUserId={user?.id} />
+            </li>
+          ))}
+        </ul>
       );
   }
 

@@ -21,6 +21,10 @@ Object.defineProperty(HTMLDialogElement.prototype, "close", {
   },
 });
 
+Element.prototype.scrollIntoView = function scrollIntoView() {
+  return undefined;
+};
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
 });

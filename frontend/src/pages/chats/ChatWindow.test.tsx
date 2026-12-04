@@ -2,9 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import type { Chat, ChatMember, Message } from "../../api/types";
+import type { ChatMember, Message } from "../../api/types";
 import { writeToken } from "../../auth/tokenStore";
 import { alice, bob, makeChat, makeMessage, me } from "../../test/fixtures";
+import { mockChatApi } from "../../test/chatApi";
 import { apiUrl } from "../../test/http";
 import { realtimeServer } from "../../test/realtime";
 import { renderApp } from "../../test/renderApp";
@@ -16,23 +17,6 @@ const direct = makeChat({
   peer: bob,
   last_read_message_id: 12,
 });
-
-function mockChatApi(chat: Chat, history: () => { messages: Message[]; next_cursor?: number }) {
-  server.use(
-    http.get(apiUrl("/api/v1/me"), () => HttpResponse.json(me)),
-    http.get(apiUrl("/api/v1/chats"), () => HttpResponse.json([chat])),
-    http.get(apiUrl("/api/v1/chats/:id"), () => HttpResponse.json(chat)),
-    http.get(apiUrl("/api/v1/chats/:id/messages"), () => HttpResponse.json(history())),
-    http.post(apiUrl("/api/v1/chats/:id/read"), async ({ request }) => {
-      const body = (await request.json()) as { message_id: number };
-      return HttpResponse.json({
-        chat_id: chat.id,
-        user_id: me.id,
-        last_read_message_id: body.message_id,
-      });
-    }),
-  );
-}
 
 function feed() {
   return screen.getByRole("list", { name: "Messages" });
@@ -184,7 +168,9 @@ test("edits, deletions and reactions update the feed in place", async () => {
   expect(within(feed()).getByText("This message was deleted")).toBeInTheDocument();
   expect(within(feed()).queryByText("Doomed")).not.toBeInTheDocument();
   const reactions = await within(feed()).findByRole("list", { name: "Reactions" });
-  expect(reactions).toHaveTextContent("👍like2, including you");
+  expect(
+    within(reactions).getByRole("button", { name: "👍 2", pressed: true }),
+  ).toBeInTheDocument();
 });
 
 test("a dropped connection shows the banner, keeps the composer and catches up", async () => {

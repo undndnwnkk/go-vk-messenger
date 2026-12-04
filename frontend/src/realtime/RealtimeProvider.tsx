@@ -109,6 +109,7 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
       discard: (localId: string) => {
         outbox?.discard(localId);
       },
+      onEvent: (listener) => runtime?.client.onEvent(listener) ?? subscribeNothing(),
     };
   }, [runtime, status]);
 
