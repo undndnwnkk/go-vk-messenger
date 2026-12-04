@@ -31,8 +31,9 @@ type MessageReply struct {
 }
 
 type CreateMessageRequest struct {
-	Content          string `json:"content"`
-	ReplyToMessageID *int64 `json:"reply_to_message_id"`
+	Content          string  `json:"content"`
+	ReplyToMessageID *int64  `json:"reply_to_message_id"`
+	ClientMessageID  *string `json:"client_message_id"`
 }
 
 type EditMessageRequest struct {

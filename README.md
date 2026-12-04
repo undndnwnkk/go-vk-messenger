@@ -640,6 +640,8 @@ POST   /api/v1/chats/{chatID}/members/{userID}
 DELETE /api/v1/chats/{chatID}/members/{userID}
 ```
 
+`DELETE` with your own user ID leaves the group; any member can do that. When the last admin leaves, the member who joined earliest becomes admin. The group owner (`created_by`) cannot be removed by others (`403 cannot_remove_owner`).
+
 ### Send message
 
 ```json
@@ -977,12 +979,15 @@ Client:
   "type": "send_message",
   "data": {
     "chat_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    "content": "hello"
+    "content": "hello",
+    "client_message_id": "6f1c2a8e-3b7d-4c55-9e0a-1d2f3a4b5c6d"
   }
 }
 ```
 
 The sender is always taken from JWT. `sender_id` from the payload is ignored.
+
+`client_message_id` is optional (1 to 64 letters, digits, `-` or `_`) and is echoed in `message_ack` and in the `error` for that send. It is an idempotency key: sending the same ID again returns the message saved the first time instead of a copy and does not count against the rate limit, so a client can safely resend after losing the connection before the ack. Reusing an ID in another chat returns `client_message_id_conflict`. `POST /chats/{chatID}/messages` accepts the same field.
 
 ### message_ack
 
@@ -1127,7 +1132,7 @@ Broadcast to other online chat members when a read position advances.
 }
 ```
 
-Malformed JSON and unsupported event types do not close the connection. The server sends an error event and keeps reading.
+Malformed JSON and unsupported event types do not close the connection. The server sends an error event and keeps reading. An error for a `send_message` that carried `client_message_id` includes it as a top-level `client_message_id` field.
 
 ## Manual smoke checklist
 

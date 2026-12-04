@@ -32,16 +32,23 @@ type chatRepoStub struct {
 	group        bool
 	groupTitle   string
 	groupMembers []string
+	owner        string
+	leftChat     string
+	leftUser     string
 }
 
 func (r *chatRepoStub) GetByID(context.Context, string) (*model.Chat, error) {
-	return &model.Chat{Type: r.chatType}, nil
+	return &model.Chat{Type: r.chatType, CreatedBy: r.owner}, nil
 }
 func (r *chatRepoStub) GetMember(context.Context, string, string) (*model.ChatMember, error) {
 	return &model.ChatMember{Role: r.role}, r.memberErr
 }
 func (r *chatRepoStub) GetByIDForUser(context.Context, string, string) (*model.Chat, error) {
-	return &model.Chat{}, r.accessErr
+	return &model.Chat{Type: r.chatType}, r.accessErr
+}
+func (r *chatRepoStub) LeaveGroup(_ context.Context, chatID, userID string) error {
+	r.leftChat, r.leftUser = chatID, userID
+	return r.mutationErr
 }
 func (r *chatRepoStub) ListMembers(context.Context, string) ([]model.ChatMember, error) {
 	r.listed = true
@@ -251,11 +258,39 @@ func TestGroupTitleLength(t *testing.T) {
 	}
 }
 
-func TestCannotRemoveSelf(t *testing.T) {
-	repo := &chatRepoStub{chatType: model.Group, role: model.Admin}
+func TestRemovingYourselfLeavesTheGroup(t *testing.T) {
+	for _, role := range []model.ChatRole{model.Member, model.Admin} {
+		repo := &chatRepoStub{chatType: model.Group, role: role}
+		svc := NewChatService(repo, UserService{})
+		err := svc.RemoveMember(context.Background(), "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")
+		if err != nil || repo.removed {
+			t.Fatalf("role=%s err=%v removed=%v", role, err, repo.removed)
+		}
+		if repo.leftChat != "cccccccc-cccc-4ccc-8ccc-cccccccccccc" || repo.leftUser != "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" {
+			t.Fatalf("left %q %q", repo.leftChat, repo.leftUser)
+		}
+	}
+}
+
+func TestLeavingRequiresAGroupYouBelongTo(t *testing.T) {
+	const me = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const chat = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	direct := &chatRepoStub{chatType: model.Direct}
+	if err := NewChatService(direct, UserService{}).RemoveMember(context.Background(), me, chat, me); !errors.Is(err, ErrCannotModifyDirect) || direct.leftUser != "" {
+		t.Fatalf("direct err=%v", err)
+	}
+	outsider := &chatRepoStub{chatType: model.Group, accessErr: repository.ErrChatNotFound}
+	if err := NewChatService(outsider, UserService{}).RemoveMember(context.Background(), me, chat, me); !errors.Is(err, ErrChatNotFound) || outsider.leftUser != "" {
+		t.Fatalf("outsider err=%v", err)
+	}
+}
+
+func TestOwnerCannotBeRemoved(t *testing.T) {
+	const owner = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	repo := &chatRepoStub{chatType: model.Group, role: model.Admin, owner: owner}
 	svc := NewChatService(repo, UserService{})
-	err := svc.RemoveMember(context.Background(), "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")
-	if !errors.Is(err, ErrCannotRemoveSelf) || repo.removed {
+	err := svc.RemoveMember(context.Background(), "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "cccccccc-cccc-4ccc-8ccc-cccccccccccc", owner)
+	if !errors.Is(err, ErrCannotRemoveOwner) || repo.removed {
 		t.Fatalf("err=%v removed=%v", err, repo.removed)
 	}
 }

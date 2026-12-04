@@ -73,24 +73,34 @@ func webSocketOriginPatterns(origins []string) []string {
 	return patterns
 }
 
+type messageAck struct {
+	*model.Message
+	ClientMessageID string `json:"client_message_id,omitempty"`
+}
+
 func (h *Handler) handleWebSocketSendMessage(ctx context.Context, client *realtime.Client, userID string, event realtime.Event) {
 	var payload realtime.SendMessagePayload
 	if err := json.Unmarshal(event.Data, &payload); err != nil {
 		client.Send(realtime.NewErrorEvent("invalid_payload", "invalid websocket event payload"))
 		return
 	}
+	clientMessageID := ""
+	if payload.ClientMessageID != nil {
+		clientMessageID = *payload.ClientMessageID
+	}
 
 	msg, err := h.message.Send(ctx, userID, payload.ChatID, model.CreateMessageRequest{
 		Content:          payload.Content,
 		ReplyToMessageID: payload.ReplyToMessageID,
+		ClientMessageID:  payload.ClientMessageID,
 	})
 	if err != nil {
 		_, code, message := publicError(err)
-		client.Send(realtime.NewErrorEvent(code, message))
+		client.Send(realtime.NewSendErrorEvent(clientMessageID, code, message))
 		return
 	}
 
-	client.Send(realtime.MustEventJSON(realtime.EventMessageAck, msg))
+	client.Send(realtime.MustEventJSON(realtime.EventMessageAck, messageAck{Message: msg, ClientMessageID: clientMessageID}))
 	if err := h.notifier.NotifyMessageCreated(ctx, userID, msg); err != nil {
 		log.Printf("websocket message created broadcast failed: %v", err)
 	}

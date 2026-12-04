@@ -242,6 +242,34 @@ func (r *ChatRepository) AddMember(
 	return nil
 }
 
+func (r *ChatRepository) LeaveGroup(ctx context.Context, chatID, userID string) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("leave group transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, lockChatQuery, chatID); err != nil {
+		return fmt.Errorf("lock chat: %w", err)
+	}
+	var role model.ChatRole
+	if err := tx.QueryRow(ctx, deleteMemberReturningRoleQuery, chatID, userID).Scan(&role); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrMemberNotFound
+		}
+		return fmt.Errorf("leave group: %w", err)
+	}
+	if role == model.Admin {
+		if _, err := tx.Exec(ctx, promoteSuccessorQuery, chatID); err != nil {
+			return fmt.Errorf("promote successor: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("leave group transaction: %w", err)
+	}
+	return nil
+}
+
 func (r *ChatRepository) MarkRead(ctx context.Context, chatID, userID string, messageID int64) (*model.ChatReadState, bool, error) {
 	var state model.ChatReadState
 	err := r.db.QueryRow(ctx, advanceReadQuery, chatID, userID, messageID).Scan(&state.ChatID, &state.UserID, &state.LastReadMessageID)
@@ -390,8 +418,18 @@ var (
 		WHERE m.chat_id = $1
 		ORDER BY m.joined_at, u.username
 	`
-	deleteMemberQuery = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
-	advanceReadQuery  = `
+	deleteMemberQuery              = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
+	lockChatQuery                  = "SELECT id FROM chats WHERE id = $1 FOR UPDATE"
+	deleteMemberReturningRoleQuery = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2 RETURNING role"
+	promoteSuccessorQuery          = `
+		UPDATE chat_members SET role = 'admin'
+		WHERE chat_id = $1
+		  AND NOT EXISTS (SELECT 1 FROM chat_members WHERE chat_id = $1 AND role = 'admin')
+		  AND user_id = (
+			SELECT user_id FROM chat_members WHERE chat_id = $1 ORDER BY joined_at, user_id LIMIT 1
+		  )
+	`
+	advanceReadQuery = `
  UPDATE chat_members
  SET last_read_message_id = $3
  WHERE chat_id = $1

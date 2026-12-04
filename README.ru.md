@@ -586,6 +586,8 @@ Authorization: Bearer <JWT>
 
 ### Участники
 
+`DELETE /api/v1/chats/{chatID}/members/{userID}` со своим ID — выход из группы; это может любой участник. Если уходит последний администратор, администратором становится участник, вступивший раньше всех. Владельца группы (`created_by`) другие удалить не могут (`403 cannot_remove_owner`).
+
 `GET /api/v1/chats/{chatID}/members` возвращает участников в порядке вступления. Кроме `chat_id`, `user_id`, `role`, `joined_at` и `last_read_message_id` каждый элемент содержит `username`, чтобы клиент мог подписывать сообщения в группах и отметки прочтения без дополнительных запросов.
 
 ### Send message
@@ -944,12 +946,15 @@ Client:
   "type": "send_message",
   "data": {
     "chat_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    "content": "hello"
+    "content": "hello",
+    "client_message_id": "6f1c2a8e-3b7d-4c55-9e0a-1d2f3a4b5c6d"
   }
 }
 ```
 
 Sender всегда берётся из JWT. `sender_id` из payload игнорируется.
+
+`client_message_id` необязателен (от 1 до 64 латинских букв, цифр, `-` или `_`) и возвращается в `message_ack` и в `error` для этой отправки. Это ключ идемпотентности: повторная отправка с тем же ID возвращает сообщение, сохранённое в первый раз, не создаёт копию и не расходует лимит частоты. Поэтому клиент может безопасно повторить отправку, если связь оборвалась до ack. Повтор ID в другом чате даёт `client_message_id_conflict`. `POST /chats/{chatID}/messages` принимает то же поле.
 
 ### message_ack
 
@@ -1073,7 +1078,7 @@ Sender всегда берётся из JWT. `sender_id` из payload игнор
 }
 ```
 
-Malformed JSON и unsupported event type не закрывают connection. Сервер отправляет error event и продолжает читать.
+Malformed JSON и unsupported event type не закрывают connection. Сервер отправляет error event и продолжает читать. Ошибка для `send_message` с `client_message_id` содержит его в поле верхнего уровня `client_message_id`.
 
 ## Manual smoke checklist
 

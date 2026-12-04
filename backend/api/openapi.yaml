@@ -376,24 +376,28 @@ paths:
         '500': { $ref: '#/components/responses/InternalError' }
     delete:
       tags: [members]
-      summary: Remove a member from a group chat (admin only)
+      summary: Remove a member from a group chat, or leave it
+      description: |
+        With your own user ID this leaves the group; any member can do that. When
+        the last admin leaves, the member who joined earliest becomes admin.
+        Removing someone else requires admin rights, and the group owner
+        (`created_by`) cannot be removed.
       operationId: removeChatMember
       responses:
-        '204': { description: Member removed }
+        '204': { description: Member removed or group left }
         '400':
           description: '`invalid_id`, `cannot_modify_direct`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404':
-          description: '`chat_not_found`, `member_not_found`'
+        '403':
+          description: '`forbidden` (not an admin), `cannot_remove_owner`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '409':
-          description: '`cannot_remove_self`'
+        '404':
+          description: '`chat_not_found`, `member_not_found`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -439,6 +443,10 @@ paths:
         Rate limited to 10 messages per user per 5 seconds (shared across replicas
         when Redis is configured). On success, online chat members get a
         `message_created` WebSocket event.
+
+        Pass `client_message_id` to make retries safe: sending the same ID again
+        returns the message saved the first time instead of creating a copy, and
+        does not count against the rate limit.
       operationId: sendMessage
       requestBody:
         required: true
@@ -452,13 +460,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
         '400':
-          description: '`invalid_request`, `invalid_id`, `empty_message`, `message_too_long`, `invalid_message_id`'
+          description: '`invalid_request`, `invalid_id`, `empty_message`, `message_too_long`, `invalid_message_id`, `invalid_client_message_id`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: '`chat_not_found`, `message_not_found` (reply target)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`client_message_id_conflict` (the ID was already used in another chat)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -751,10 +764,11 @@ components:
             invalid_token, missing_user_id, unauthorized, invalid_credentials,
             invalid_username, invalid_password, user_exists, invalid_id,
             user_not_found, same_user, invalid_title, chat_not_found,
-            member_not_found, already_member, cannot_remove_self,
+            member_not_found, already_member, cannot_remove_owner,
             cannot_modify_direct, forbidden, message_not_found, invalid_message_id,
             empty_message, message_too_long, invalid_limit, invalid_cursor,
-            empty_search_query, invalid_reaction, rate_limited,
+            empty_search_query, invalid_reaction, invalid_client_message_id,
+            client_message_id_conflict, rate_limited,
             service_unavailable, internal_error, id_not_found.
         message:
           type: string
@@ -981,6 +995,14 @@ components:
           format: int64
           minimum: 1
           description: ID of a message in the same chat.
+        client_message_id:
+          $ref: '#/components/schemas/ClientMessageID'
+    ClientMessageID:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,64}$'
+      description: |
+        Idempotency key chosen by the sender, unique per sender. A repeated send
+        with the same key returns the originally saved message.
     EditMessageRequest:
       type: object
       required: [content]
@@ -1043,6 +1065,7 @@ components:
             chat_id: { type: string, format: uuid }
             content: { type: string, minLength: 1, maxLength: 4000 }
             reply_to_message_id: { type: [integer, 'null'], format: int64, minimum: 1 }
+            client_message_id: { $ref: '#/components/schemas/ClientMessageID' }
 
     WsServerEvent:
       description: Frames the server sends.
@@ -1079,6 +1102,9 @@ components:
       required: [type, error]
       properties:
         type: { type: string, const: error }
+        client_message_id:
+          $ref: '#/components/schemas/ClientMessageID'
+          description: Present when the failed `send_message` carried one.
         error: { $ref: '#/components/schemas/ErrorBody' }
     WsMessageAck:
       type: object
@@ -1086,7 +1112,14 @@ components:
       required: [type, data]
       properties:
         type: { type: string, const: message_ack }
-        data: { $ref: '#/components/schemas/Message' }
+        data:
+          allOf:
+            - $ref: '#/components/schemas/Message'
+            - type: object
+              properties:
+                client_message_id:
+                  $ref: '#/components/schemas/ClientMessageID'
+                  description: Echo of the `client_message_id` from `send_message`.
     WsMessageCreated:
       type: object
       description: Sent to online chat members after a message is saved (REST or WebSocket).

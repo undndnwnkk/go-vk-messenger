@@ -49,7 +49,7 @@ func testChatMutePostgres(t *testing.T, ctx context.Context, pool *pgxpool.Pool,
 			}
 		}
 	}
-	msg, err := NewMessageRepository(pool).Create(ctx, group.ID, users[0], "while muted", nil)
+	msg, err := NewMessageRepository(pool).Create(ctx, group.ID, users[0], "while muted", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

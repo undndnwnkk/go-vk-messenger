@@ -34,6 +34,10 @@ type messageRepoStub struct {
 	limit                        int
 	messages                     []model.Message
 	err                          error
+	createErr                    error
+	createdClientID              *string
+	byClientID                   *model.Message
+	lookups                      int
 }
 
 func (r *messageRepoStub) GetByID(_ context.Context, chat string, id int64) (*model.Message, error) {
@@ -124,10 +128,21 @@ func TestMessageEditContentValidation(t *testing.T) {
 	}
 }
 
-func (r *messageRepoStub) Create(_ context.Context, chat, sender, content string, replyToMessageID *int64) (*model.Message, error) {
+func (r *messageRepoStub) Create(_ context.Context, chat, sender, content string, replyToMessageID *int64, clientMessageID *string) (*model.Message, error) {
 	r.called, r.chat, r.sender, r.content = true, chat, sender, content
 	r.createCount++
+	r.createdClientID = clientMessageID
+	if r.createErr != nil {
+		return nil, r.createErr
+	}
 	return &model.Message{ID: 1, ChatID: chat, SenderID: sender, Content: content, ReplyToMessageID: replyToMessageID, ReplyTo: r.reply}, r.err
+}
+func (r *messageRepoStub) GetByClientMessageID(_ context.Context, sender, clientMessageID string) (*model.Message, error) {
+	r.lookups++
+	if r.byClientID == nil {
+		return nil, repository.ErrMessageNotFound
+	}
+	return r.byClientID, nil
 }
 func (r *messageRepoStub) ListBefore(_ context.Context, chat string, before *int64, limit int) ([]model.Message, error) {
 	r.called, r.chat, r.before, r.limit = true, chat, before, limit

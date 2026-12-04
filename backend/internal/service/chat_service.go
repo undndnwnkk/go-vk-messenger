@@ -65,6 +65,11 @@ type ChatRepositoryInterface interface {
 		chatID string,
 		userID string,
 	) error
+	LeaveGroup(
+		ctx context.Context,
+		chatID string,
+		userID string,
+	) error
 
 	MarkRead(
 		ctx context.Context,
@@ -192,32 +197,32 @@ func (s *ChatService) MarkRead(ctx context.Context, userID, chatID string, messa
 	return state, advanced, nil
 }
 
-func (s *ChatService) requireGroupAdmin(ctx context.Context, currentUserID, chatID string) error {
+func (s *ChatService) requireGroupAdmin(ctx context.Context, currentUserID, chatID string) (*model.Chat, error) {
 	chat, err := s.repo.GetByID(ctx, chatID)
 	if err != nil {
-		return chatRepoError(err)
+		return nil, chatRepoError(err)
 	}
 	if chat.Type != model.Group {
-		return ErrCannotModifyDirect
+		return nil, ErrCannotModifyDirect
 	}
 	member, err := s.repo.GetMember(ctx, chatID, currentUserID)
 	if errors.Is(err, repository.ErrMemberNotFound) {
-		return ErrNotAdmin
+		return nil, ErrNotAdmin
 	}
 	if err != nil {
-		return chatRepoError(err)
+		return nil, chatRepoError(err)
 	}
 	if member.Role != model.Admin {
-		return ErrNotAdmin
+		return nil, ErrNotAdmin
 	}
-	return nil
+	return chat, nil
 }
 
 func (s *ChatService) AddMember(ctx context.Context, currentUserID, chatID, userID string) error {
 	if err := normalizeChatIDs(&currentUserID, &chatID, &userID); err != nil {
 		return err
 	}
-	if err := s.requireGroupAdmin(ctx, currentUserID, chatID); err != nil {
+	if _, err := s.requireGroupAdmin(ctx, currentUserID, chatID); err != nil {
 		return err
 	}
 	if err := s.requireTargetUser(ctx, userID); err != nil {
@@ -230,13 +235,28 @@ func (s *ChatService) RemoveMember(ctx context.Context, currentUserID, chatID, u
 	if err := normalizeChatIDs(&currentUserID, &chatID, &userID); err != nil {
 		return err
 	}
-	if err := s.requireGroupAdmin(ctx, currentUserID, chatID); err != nil {
+	if currentUserID == userID {
+		return s.leaveGroup(ctx, currentUserID, chatID)
+	}
+	chat, err := s.requireGroupAdmin(ctx, currentUserID, chatID)
+	if err != nil {
 		return err
 	}
-	if currentUserID == userID {
-		return ErrCannotRemoveSelf
+	if chat.CreatedBy == userID {
+		return ErrCannotRemoveOwner
 	}
 	return chatRepoError(s.repo.RemoveMember(ctx, chatID, userID))
+}
+
+func (s *ChatService) leaveGroup(ctx context.Context, userID, chatID string) error {
+	chat, err := s.repo.GetByIDForUser(ctx, chatID, userID)
+	if err != nil {
+		return chatRepoError(err)
+	}
+	if chat.Type != model.Group {
+		return ErrCannotModifyDirect
+	}
+	return chatRepoError(s.repo.LeaveGroup(ctx, chatID, userID))
 }
 
 func normalizeChatIDs(ids ...*string) error {
@@ -280,7 +300,7 @@ func chatRepoError(err error) error {
 var (
 	ErrInvalidID          = errors.New("invalid UUID")
 	ErrTargetUserNotFound = errors.New("target user not found")
-	ErrCannotRemoveSelf   = errors.New("cannot remove yourself from the group")
+	ErrCannotRemoveOwner  = errors.New("the group owner cannot be removed")
 	ErrChatNotFound       = errors.New("chat not found")
 	ErrMemberNotFound     = errors.New("member not found")
 	ErrMessageNotFound    = errors.New("message not found")

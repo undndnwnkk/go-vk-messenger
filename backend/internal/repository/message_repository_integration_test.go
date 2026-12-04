@@ -77,7 +77,7 @@ func TestMessageRepositoryPostgres(t *testing.T) {
 	}
 	create := func(chatID, content string) *model.Message {
 		t.Helper()
-		msg, err := repo.Create(ctx, chatID, userID, content, nil)
+		msg, err := repo.Create(ctx, chatID, userID, content, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
