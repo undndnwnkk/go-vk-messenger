@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 const variants = {
   primary: "bg-accent text-accent-fg hover:bg-accent-hover",
   secondary: "border border-border-input bg-surface text-text hover:bg-row-hover",
+  danger: "bg-danger text-accent-fg hover:opacity-90",
 } as const;
 
 const heights = {

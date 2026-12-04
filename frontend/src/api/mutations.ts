@@ -1,8 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { applyMuteState, applyOwnRead } from "./cache";
+import {
+  applyMuteState,
+  applyOwnRead,
+  applyReactions,
+  recordChangedMessage,
+  replaceMessage,
+} from "./cache";
 import { api, unwrap } from "./client";
 import { queryKeys } from "./queries";
+import type { Chat, Message, ReactionType } from "./types";
 
 function useInvalidateAfterChatCreated() {
   const queryClient = useQueryClient();
@@ -61,6 +68,108 @@ export function useSetChatMute(chatId: string) {
       ),
     onSuccess: (state) => {
       applyMuteState(queryClient, state);
+    },
+  });
+}
+
+export function useEditMessage(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { messageId: number; content: string }) =>
+      unwrap(
+        api.PATCH("/api/v1/chats/{chatID}/messages/{messageID}", {
+          params: { path: { chatID: chatId, messageID: input.messageId } },
+          body: { content: input.content },
+        }),
+      ),
+    onSuccess: (message: Message) => {
+      replaceMessage(queryClient, message);
+      recordChangedMessage(queryClient, message);
+    },
+  });
+}
+
+export function useDeleteMessage(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: number) =>
+      unwrap(
+        api.DELETE("/api/v1/chats/{chatID}/messages/{messageID}", {
+          params: { path: { chatID: chatId, messageID: messageId } },
+        }),
+      ),
+    onSuccess: (message: Message) => {
+      replaceMessage(queryClient, message);
+      recordChangedMessage(queryClient, message);
+    },
+  });
+}
+
+export function useToggleReaction(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { messageId: number; reaction: ReactionType; add: boolean }) => {
+      const params = {
+        path: { chatID: chatId, messageID: input.messageId, reaction: input.reaction },
+      };
+      return unwrap(
+        input.add
+          ? api.PUT("/api/v1/chats/{chatID}/messages/{messageID}/reactions/{reaction}", { params })
+          : api.DELETE("/api/v1/chats/{chatID}/messages/{messageID}/reactions/{reaction}", {
+              params,
+            }),
+      );
+    },
+    onSuccess: (state) => {
+      applyReactions(queryClient, state);
+    },
+  });
+}
+
+export function useAddMember(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      unwrap(
+        api.POST("/api/v1/chats/{chatID}/members/{userID}", {
+          params: { path: { chatID: chatId, userID: userId } },
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.members(chatId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.users }),
+      ]),
+  });
+}
+
+export function useRemoveMember(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      unwrap(
+        api.DELETE("/api/v1/chats/{chatID}/members/{userID}", {
+          params: { path: { chatID: chatId, userID: userId } },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.members(chatId) }),
+  });
+}
+
+export function useLeaveGroup(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      unwrap(
+        api.DELETE("/api/v1/chats/{chatID}/members/{userID}", {
+          params: { path: { chatID: chatId, userID: userId } },
+        }),
+      ),
+    onSuccess: () => {
+      queryClient.setQueryData<Chat[]>(queryKeys.chats, (chats) =>
+        chats?.filter((chat) => chat.id !== chatId),
+      );
+      queryClient.removeQueries({ queryKey: queryKeys.chat(chatId) });
     },
   });
 }

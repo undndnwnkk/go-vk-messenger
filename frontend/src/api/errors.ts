@@ -50,6 +50,15 @@ const friendlyMessages: Record<string, string> = {
   same_user: "You can't start a chat with yourself.",
   service_unavailable: "The service is temporarily unavailable. Try again shortly.",
   internal_error: "Something went wrong on our side. Try again.",
+  message_not_found: "This message no longer exists.",
+  empty_message: "Write something first.",
+  message_too_long: "Messages can be up to 4000 characters.",
+  forbidden: "Only group admins can do that.",
+  cannot_remove_owner: "The group owner can't be removed.",
+  already_member: "Already in this group.",
+  member_not_found: "This person isn't in the group anymore.",
+  cannot_modify_direct: "Direct chats can't be changed.",
+  invalid_reaction: "That reaction isn't supported.",
 };
 
 export function errorMessage(error: unknown): string {

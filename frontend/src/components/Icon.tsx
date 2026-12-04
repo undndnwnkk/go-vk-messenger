@@ -110,6 +110,42 @@ const icons = {
     </>
   ),
   spinner: <path d="M12 3.5a8.5 8.5 0 108.5 8.5" />,
+  edit: (
+    <>
+      <path d="M4 20l1.1-4.3L16.4 4.4a2.1 2.1 0 013 0l.2.2a2.1 2.1 0 010 3L8.3 18.9 4 20z" />
+      <path d="M14.2 6.6l3.2 3.2" />
+    </>
+  ),
+  react: (
+    <>
+      <circle cx="11" cy="13" r="8" />
+      <path d="M7.6 15.2c.9 1 2 1.6 3.4 1.6s2.5-.6 3.4-1.6" />
+      <path d="M8.4 11h.01M13.6 11h.01" strokeWidth={2.6} />
+      <path d="M19 2.5v5M16.5 5h5" />
+    </>
+  ),
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8.4 14.3c.9 1.1 2 1.7 3.6 1.7s2.7-.6 3.6-1.7" />
+      <path d="M9.2 9.8h.01M14.8 9.8h.01" strokeWidth={2.6} />
+    </>
+  ),
+  checks: (
+    <>
+      <path d="M2.5 12.5l4.5 4.5L16.5 7.5" />
+      <path d="M11.5 16.5l.5.5 9.5-9.5" />
+    </>
+  ),
+  chevronUp: <path d="M6 14.5l6-6 6 6" />,
+  chevronDown: <path d="M6 9.5l6 6 6-6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  leave: (
+    <>
+      <path d="M10 5H6.5A2.5 2.5 0 004 7.5v9A2.5 2.5 0 006.5 19H10" />
+      <path d="M15 8l4 4-4 4M19 12H9.5" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof icons;

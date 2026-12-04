@@ -5,6 +5,15 @@ const sizes = {
   sm: "size-avatar-sm text-[12px]",
   md: "size-avatar-md text-[14px]",
   lg: "size-avatar-lg text-[16px]",
+  xl: "size-avatar-xl text-[32px]",
+} as const;
+
+const squareRadius = {
+  xs: "rounded-md",
+  sm: "rounded-md",
+  md: "rounded-md",
+  lg: "rounded-[14px]",
+  xl: "rounded-[29px]",
 } as const;
 
 function initialsOf(name: string): string {
@@ -24,8 +33,7 @@ interface AvatarProps {
 }
 
 export function Avatar({ seed, name, shape = "round", size = "lg" }: AvatarProps) {
-  const radius =
-    shape === "round" ? "rounded-full" : size === "lg" ? "rounded-[14px]" : "rounded-md";
+  const radius = shape === "round" ? "rounded-full" : squareRadius[size];
   return (
     <div
       aria-hidden="true"
