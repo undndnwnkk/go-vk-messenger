@@ -229,8 +229,12 @@ Startup validation:
 ```bash
 git clone <repository-url>
 cd go-vk-messenger
-cp backend/.env.example backend/.env
-docker compose --env-file backend/.env up -d --build
+docker compose up -d --build
+```
+
+Open the web app at http://localhost:8088 and the API at http://localhost:8080. Without `backend/.env` the stack uses the defaults from `backend/.env.example`; to change them, `cp backend/.env.example backend/.env`, edit it and start with `docker compose --env-file backend/.env up -d --build` (or `make docker-up`, which picks the file up automatically).
+
+```bash
 curl http://localhost:8080/health
 ```
 
@@ -250,7 +254,7 @@ make docker-logs
 make docker-down
 ```
 
-Docker Compose starts `db`, `redis`, one-shot `migrate`, and `app`. The app waits for PostgreSQL/Redis health and successful migrations. The optional `monitoring` profile adds Prometheus and Grafana. This path needs Docker only; local Go and local make are not required.
+Docker Compose starts `db`, `redis`, one-shot `migrate`, `app` and `web`. The app waits for PostgreSQL/Redis health and successful migrations; `web` waits for the app's `/ready`. `web` is the production frontend build served by nginx as an unprivileged user; it proxies `/api/` and the WebSocket at `/api/v1/ws` to `app`, so the browser talks to a single origin and needs no CORS (see [ADR 0010](docs/adr/0010-frontend-container-and-same-origin-proxy.md)). Host ports are configurable: `HTTP_PORT` (API, default 8080), `WEB_PORT` (web, default 8088) and `DB_PORT` (PostgreSQL, default 5432). Containers have no fixed names, so a second stack can run next to the first with `docker compose -p <name> up`. The optional `monitoring` profile adds Prometheus and Grafana. This path needs Docker only; local Go and local make are not required.
 
 If you changed database credentials, the `migrate` service receives the same values through compose variable substitution. For an already running environment, rerun migrations explicitly with:
 
