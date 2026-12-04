@@ -846,10 +846,11 @@ components:
         created_at: { type: string, format: date-time }
     ChatMember:
       type: object
-      required: [chat_id, user_id, role, joined_at]
+      required: [chat_id, user_id, username, role, joined_at]
       properties:
         chat_id: { type: string, format: uuid }
         user_id: { type: string, format: uuid }
+        username: { type: string }
         role: { $ref: '#/components/schemas/ChatRole' }
         joined_at: { type: string, format: date-time }
         last_read_message_id:

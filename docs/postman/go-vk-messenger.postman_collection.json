@@ -452,6 +452,9 @@
               "  ['alice_id', 'bob_id', 'carol_id'].forEach(function (key) {",
               "    pm.expect(ids).to.include(pm.collectionVariables.get(key));",
               "  });",
+              "});",
+              "pm.test('members carry usernames', function () {",
+              "  pm.expect(json.map(member => member.username).sort()).to.eql(['alice', 'bob', 'carol']);",
               "});"
             ],
             "type": "text/javascript"

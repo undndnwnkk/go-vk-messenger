@@ -623,12 +623,15 @@ Authorization: Bearer <JWT>
   {
     "chat_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "username": "alice",
     "role": "admin",
     "joined_at": "2026-09-24T10:00:00Z",
     "last_read_message_id": 123
   }
 ]
 ```
+
+Members are ordered by join time. `username` lets clients label group messages and read receipts without extra requests.
 
 Group admins can manage members:
 

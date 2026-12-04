@@ -213,7 +213,7 @@ func (r *ChatRepository) ListMembers(
 	for rows.Next() {
 		var m model.ChatMember
 
-		if err := rows.Scan(&m.ChatID, &m.UserID, &m.Role, &m.JoinedAt, &m.LastReadMessageID); err != nil {
+		if err := rows.Scan(&m.ChatID, &m.UserID, &m.Username, &m.Role, &m.JoinedAt, &m.LastReadMessageID); err != nil {
 			return nil, fmt.Errorf("chat repository: %w", err)
 		}
 
@@ -383,9 +383,15 @@ var (
 	getChatMemberQuery = `
 		SELECT chat_id, user_id, role, joined_at, last_read_message_id FROM chat_members WHERE chat_id = $1 AND user_id = $2
 	`
-	getChatMembersQuery = "SELECT chat_id, user_id, role, joined_at, last_read_message_id FROM chat_members WHERE chat_id = $1"
-	deleteMemberQuery   = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
-	advanceReadQuery    = `
+	getChatMembersQuery = `
+		SELECT m.chat_id, m.user_id, u.username, m.role, m.joined_at, m.last_read_message_id
+		FROM chat_members m
+		JOIN users u ON u.id = m.user_id
+		WHERE m.chat_id = $1
+		ORDER BY m.joined_at, u.username
+	`
+	deleteMemberQuery = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
+	advanceReadQuery  = `
  UPDATE chat_members
  SET last_read_message_id = $3
  WHERE chat_id = $1

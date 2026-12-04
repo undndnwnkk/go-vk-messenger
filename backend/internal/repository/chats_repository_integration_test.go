@@ -91,6 +91,12 @@ func TestChatRepositoryPostgres(t *testing.T) {
 		if err != nil || len(members) != 3 {
 			t.Fatalf("members: %+v %v", members, err)
 		}
+		usernames := map[string]string{users[0]: "user0", users[1]: "user1", users[2]: "user2"}
+		for _, m := range members {
+			if m.Username != usernames[m.UserID] {
+				t.Fatalf("member %s username = %q, want %q", m.UserID, m.Username, usernames[m.UserID])
+			}
+		}
 		for _, user := range users[:3] {
 			m, err := repo.GetMember(ctx, group.ID, user)
 			if err != nil {

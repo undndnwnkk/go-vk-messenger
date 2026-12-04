@@ -584,6 +584,10 @@ Authorization: Bearer <JWT>
 }
 ```
 
+### Участники
+
+`GET /api/v1/chats/{chatID}/members` возвращает участников в порядке вступления. Кроме `chat_id`, `user_id`, `role`, `joined_at` и `last_read_message_id` каждый элемент содержит `username`, чтобы клиент мог подписывать сообщения в группах и отметки прочтения без дополнительных запросов.
+
 ### Send message
 
 ```json

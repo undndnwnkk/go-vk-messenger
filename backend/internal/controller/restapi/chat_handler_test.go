@@ -262,7 +262,7 @@ func TestChatResponseJSON(t *testing.T) {
 		keys  []string
 	}{
 		{model.Chat{}, []string{"id", "type", "title", "created_by", "created_at", "unread_count", "muted", "mute_version"}},
-		{model.ChatMember{}, []string{"chat_id", "user_id", "role", "joined_at"}},
+		{model.ChatMember{}, []string{"chat_id", "user_id", "username", "role", "joined_at"}},
 	} {
 		rec := httptest.NewRecorder()
 		WriteJSON(rec, http.StatusOK, tc.value)
