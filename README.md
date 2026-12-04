@@ -292,7 +292,9 @@ cp .env.example .env.local   # VITE_API_URL, default http://localhost:8080
 npm run dev                  # http://localhost:5173
 ```
 
-Scripts: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + Prettier check), `npm run typecheck`, `npm run format`. Every script regenerates `src/api/schema.gen.ts` from `backend/api/openapi.yaml` first; the file is not committed. Design tokens come from `docs/design/handoff/tokens.css`. Decisions: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md).
+Scripts: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + Prettier check), `npm run typecheck`, `npm run format`. Every script regenerates `src/api/schema.gen.ts` from `backend/api/openapi.yaml` first; the file is not committed. Design tokens come from `docs/design/handoff/tokens.css`. Decisions: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md), [ADR 0007](docs/adr/0007-frontend-realtime-client.md), [ADR 0009](docs/adr/0009-frontend-message-actions.md).
+
+In a chat: right-click, long-press or press Enter on a message for reply, reactions, edit and delete; ArrowUp in an empty composer edits your last message; the search and group buttons in the chat header open in-chat search and group info (members, mute, add, remove, leave).
 
 ## Migrations
 

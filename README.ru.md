@@ -292,7 +292,9 @@ cp .env.example .env.local   # VITE_API_URL, по умолчанию http://loca
 npm run dev                  # http://localhost:5173
 ```
 
-Скрипты: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + проверка Prettier), `npm run typecheck`, `npm run format`. Каждый скрипт сначала заново генерирует `src/api/schema.gen.ts` из `backend/api/openapi.yaml`; файл не коммитится. Дизайн-токены берутся из `docs/design/handoff/tokens.css`. Решения: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md).
+Скрипты: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + проверка Prettier), `npm run typecheck`, `npm run format`. Каждый скрипт сначала заново генерирует `src/api/schema.gen.ts` из `backend/api/openapi.yaml`; файл не коммитится. Дизайн-токены берутся из `docs/design/handoff/tokens.css`. Решения: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md), [ADR 0007](docs/adr/0007-frontend-realtime-client.md), [ADR 0009](docs/adr/0009-frontend-message-actions.md).
+
+В чате: правый клик, долгое нажатие или Enter на сообщении открывают ответ, реакции, правку и удаление; ArrowUp в пустом поле ввода редактирует последнее своё сообщение; кнопки поиска и участников в шапке чата открывают поиск по переписке и информацию о группе (участники, mute, добавление, удаление, выход).
 
 ## Миграции
 
