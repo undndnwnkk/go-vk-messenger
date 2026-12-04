@@ -9,7 +9,10 @@ export const queryKeys = {
   chats: ["chats"] as const,
   chat: (chatId: string) => ["chats", chatId] as const,
   messages: (chatId: string) => ["chats", chatId, "messages"] as const,
+  members: (chatId: string) => ["chats", chatId, "members"] as const,
 };
+
+export const MESSAGES_PAGE_SIZE = 50;
 
 export const meQuery = queryOptions({
   queryKey: queryKeys.me,
@@ -46,9 +49,19 @@ export function messagesQuery(chatId: string) {
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/api/v1/chats/{chatID}/messages", {
-          params: { path: { chatID: chatId }, query: { limit: 50 } },
+          params: { path: { chatID: chatId }, query: { limit: MESSAGES_PAGE_SIZE } },
           signal,
         }),
+      ),
+  });
+}
+
+export function membersQuery(chatId: string) {
+  return queryOptions({
+    queryKey: queryKeys.members(chatId),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/api/v1/chats/{chatID}/members", { params: { path: { chatID: chatId } }, signal }),
       ),
   });
 }
