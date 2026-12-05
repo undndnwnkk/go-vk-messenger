@@ -12,7 +12,14 @@ GOOSE = go run github.com/pressly/goose/v3/cmd/goose@latest
 BACKEND = cd backend &&
 COMPOSE = docker compose $(if $(wildcard backend/.env),--env-file backend/.env)
 
-.PHONY: run test test-race cover vet migrate-up migrate-down migrate-status migrate-create docker-build docker-up docker-down docker-logs docker-ps docker-migrate docker-reset
+E2E_PROJECT ?= plover-e2e
+E2E_WEB_PORT ?= 18088
+E2E_HTTP_PORT ?= 18080
+E2E_DB_PORT ?= 15432
+E2E_COMPOSE = WEB_PORT=$(E2E_WEB_PORT) HTTP_PORT=$(E2E_HTTP_PORT) DB_PORT=$(E2E_DB_PORT) docker compose -p $(E2E_PROJECT)
+E2E_RUN = cd frontend && E2E_BASE_URL=http://localhost:$(E2E_WEB_PORT) npx playwright test $(E2E_ARGS)
+
+.PHONY: run test test-race cover vet migrate-up migrate-down migrate-status migrate-create docker-build docker-up docker-down docker-logs docker-ps docker-migrate docker-reset e2e e2e-up e2e-run e2e-down
 
 run:
 	$(BACKEND) go run ./cmd/app
@@ -62,3 +69,19 @@ docker-logs:
 
 docker-ps:
 	$(COMPOSE) ps
+
+e2e:
+	$(E2E_COMPOSE) up -d --build --wait --wait-timeout 300 || { $(E2E_COMPOSE) logs; $(E2E_COMPOSE) down -v --remove-orphans; exit 1; }
+	status=0; ($(E2E_RUN)) || status=$$?; \
+	if [ $$status -ne 0 ]; then $(E2E_COMPOSE) logs app web; fi; \
+	$(E2E_COMPOSE) down -v --remove-orphans; \
+	exit $$status
+
+e2e-up:
+	$(E2E_COMPOSE) up -d --build --wait --wait-timeout 300
+
+e2e-run:
+	$(E2E_RUN)
+
+e2e-down:
+	$(E2E_COMPOSE) down -v --remove-orphans

@@ -7,6 +7,7 @@
 !frontend/tsconfig.json
 !frontend/tsconfig.app.json
 !frontend/tsconfig.node.json
+!frontend/tsconfig.e2e.json
 !frontend/vite.config.ts
 !frontend/nginx
 !backend/api/openapi.yaml
