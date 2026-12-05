@@ -1,6 +1,8 @@
 # Go VK Messenger
 
-[![CI](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/ci.yml/badge.svg)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/ci.yml)
+[![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
+[![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
+[![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
 ![Coverage](https://img.shields.io/badge/coverage-74.4%25-brightgreen)
 
 Backend небольшого мессенджера на Go. В проекте есть регистрация и логин, JWT-аутентификация, direct/group chats, PostgreSQL persistence, REST history, поиск, редактирование и удаление сообщений, WebSocket realtime delivery, read status, unread counters, rate limiting, Docker startup и SQL migrations.
@@ -378,11 +380,17 @@ Makefile написан под GNU Make на Linux/macOS. Docker startup не з
 
 ## CI
 
-GitHub Actions workflow: [.github/workflows/ci.yml](.github/workflows/ci.yml).
+Три workflow GitHub Actions запускаются на pull request в `main` и на push в `main`, каждый только при изменениях в своих путях. Все сторонние actions закреплены по SHA коммита, у джоб токен только на чтение (кроме публикации), а новый push в pull request отменяет предыдущий запуск. Подробнее в [ADR 0012](docs/adr/0012-ci-pipeline.md).
 
-Он запускается на pull request в `main` и на push в `main`, если затронуты `backend/` или сам workflow. Все шаги выполняются с рабочей директорией `backend/`.
+| Workflow | Когда запускается | Что делает |
+| --- | --- | --- |
+| [Backend](.github/workflows/backend.yml) | `backend/` | проверки Go ниже, с кэшем модулей и сборки |
+| [Frontend](.github/workflows/frontend.yml) | `frontend/`, `openapi.yaml`, дизайн-токены | `npm ci` с кэшем npm, lint, typecheck, юнит-тесты, build |
+| [Containers](.github/workflows/containers.yml) | `backend/`, `frontend/`, `docker-compose.yml`, `Makefile` | собирает образы `app`, `migrate` и `web` с кэшем слоёв GitHub Actions, падает на исправимых HIGH/CRITICAL от Trivy, гоняет Playwright-тесты на этих образах (`make e2e`) и на `main` публикует их в GHCR |
 
-Проверки:
+Образы: `ghcr.io/undndnwnkk/go-vk-messenger-app`, `-migrate` и `-web` с тегами `sha-<commit>` и `latest`. Раз в неделю Containers запускается без кэша слоёв, чтобы новые исправления уязвимостей в базовых образах всплывали и без коммитов. Если e2e упали, к запуску прикладываются отчёт Playwright и трейсы.
+
+Проверки бэкенда:
 
 - чистый `go mod tidy`;
 - `go test ./...`;

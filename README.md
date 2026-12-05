@@ -1,6 +1,8 @@
 # Go VK Messenger
 
-[![CI](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/ci.yml/badge.svg)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/ci.yml)
+[![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
+[![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
+[![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
 ![Coverage](https://img.shields.io/badge/coverage-74.4%25-brightgreen)
 
 Backend for a small messenger written in Go. It supports registration and login, JWT authentication, direct and group chats, PostgreSQL persistence, REST message history, search, message editing and deletion, WebSocket realtime delivery, read status, unread counters, rate limiting, Docker startup, and SQL migrations.
@@ -392,11 +394,17 @@ The Makefile is written for GNU Make on Linux/macOS. Docker startup does not dep
 
 ## CI
 
-GitHub Actions workflow: [.github/workflows/ci.yml](.github/workflows/ci.yml).
+Three GitHub Actions workflows run on pull requests to `main` and pushes to `main`, each only when its paths change. Every third-party action is pinned to a commit SHA, jobs get a read-only token unless they publish, and a new push to a pull request cancels the previous run. See [ADR 0012](docs/adr/0012-ci-pipeline.md).
 
-It runs on pull requests to `main` and pushes to `main` that touch `backend/` or the workflow itself. All steps run with `backend/` as the working directory.
+| Workflow | Runs when these change | What it does |
+| --- | --- | --- |
+| [Backend](.github/workflows/backend.yml) | `backend/` | Go checks below, with Go module and build cache |
+| [Frontend](.github/workflows/frontend.yml) | `frontend/`, `openapi.yaml`, design tokens | `npm ci` with npm cache, lint, typecheck, unit tests, build |
+| [Containers](.github/workflows/containers.yml) | `backend/`, `frontend/`, `docker-compose.yml`, `Makefile` | builds the `app`, `migrate` and `web` images with a GitHub Actions layer cache, fails on fixable HIGH/CRITICAL findings from Trivy, runs the Playwright suite against those images (`make e2e`), and on `main` pushes them to GHCR |
 
-Checks:
+Published images: `ghcr.io/undndnwnkk/go-vk-messenger-app`, `-migrate` and `-web`, tagged `sha-<commit>` and `latest`. Containers also runs weekly without the layer cache, so newly fixed vulnerabilities in base images surface even without commits. When end-to-end tests fail, the Playwright report and traces are attached to the run.
+
+Backend checks:
 
 - `go mod tidy` cleanliness;
 - `go test ./...`;
