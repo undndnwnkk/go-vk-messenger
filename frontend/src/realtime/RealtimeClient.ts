@@ -170,6 +170,15 @@ export class RealtimeClient {
     this.connect();
   }
 
+  dropConnection(): void {
+    const socket = this.socket;
+    if (socket === null) {
+      return;
+    }
+    socket.close();
+    this.handleClose();
+  }
+
   onEvent(listener: (event: WsServerEvent) => void): () => void {
     this.eventListeners.add(listener);
     return () => this.eventListeners.delete(listener);
@@ -290,15 +299,6 @@ export class RealtimeClient {
     this.reconnectTimer = setTimeout(() => {
       this.connect();
     }, delay);
-  }
-
-  private dropConnection(): void {
-    const socket = this.socket;
-    if (socket === null) {
-      return;
-    }
-    socket.close();
-    this.handleClose();
   }
 
   private write(frame: WsClientEvent): void {

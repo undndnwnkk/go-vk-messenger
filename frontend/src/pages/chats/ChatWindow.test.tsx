@@ -307,3 +307,22 @@ test("group messages show sender names from the member list", async () => {
   expect(within(feed()).getAllByText("alice")).toHaveLength(1);
   expect(within(feed()).getByText("bob")).toBeInTheDocument();
 });
+
+test("losing the network drops the socket at once and reconnects when it is back", async () => {
+  await openDirectChat();
+
+  window.dispatchEvent(new Event("offline"));
+
+  expect(
+    await screen.findByText("Reconnecting… Messages will send when you are back online."),
+  ).toBeInTheDocument();
+
+  window.dispatchEvent(new Event("online"));
+
+  await waitFor(() => {
+    expect(realtimeServer.connections).toBe(2);
+  });
+  await waitFor(() => {
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+  });
+});

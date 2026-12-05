@@ -73,11 +73,16 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
     const reconnect = () => {
       client.reconnectNow();
     };
+    const drop = () => {
+      client.dropConnection();
+    };
     window.addEventListener("online", reconnect);
+    window.addEventListener("offline", drop);
     client.start();
 
     return () => {
       window.removeEventListener("online", reconnect);
+      window.removeEventListener("offline", drop);
       for (const unsubscribe of unsubscribers) {
         unsubscribe();
       }
