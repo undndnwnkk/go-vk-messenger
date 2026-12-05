@@ -336,6 +336,17 @@ make migrate-down
 
 Бинарник приложения не применяет миграции сам. В Docker Compose одноразовый `migrate` service применяет миграции до старта `app`. В production сохраняй тот же порядок: миграции до запуска версии приложения, которой нужна новая схема.
 
+## End-to-end тесты
+
+Playwright гоняет production-сборку в Chromium против настоящего бэкенда в Docker Compose: два пользователя регистрируются и открывают личный чат, сообщение из одного браузера появляется в другом в реальном времени, правка и реакция видны обоим, а сообщения, написанные пока одна из сторон без сети, после переподключения доставляются ровно один раз.
+
+```bash
+cd frontend && npm install && npx playwright install chromium && cd ..
+make e2e
+```
+
+`make e2e` поднимает изолированный compose-проект `plover-e2e` (веб на 18088, API на 18080, PostgreSQL на 15432; порты меняются через `E2E_WEB_PORT`, `E2E_HTTP_PORT`, `E2E_DB_PORT`), ждёт все healthcheck'и, запускает тесты, при падении печатает логи `app` и `web` и удаляет стек вместе с томами. Чтобы стек жил между прогонами: `make e2e-up`, `make e2e-run` (дополнительные флаги Playwright через `E2E_ARGS`, например `E2E_ARGS="--headed"`) и `make e2e-down`. Против любого запущенного экземпляра: `cd frontend && E2E_BASE_URL=http://localhost:8088 npm run e2e`. Подробности в [ADR 0011](docs/adr/0011-e2e-tests-against-compose.md).
+
 ## Makefile
 
 ```bash
@@ -356,6 +367,11 @@ make docker-down
 make docker-reset
 make docker-logs
 make docker-ps
+
+make e2e
+make e2e-up
+make e2e-run
+make e2e-down
 ```
 
 Makefile написан под GNU Make на Linux/macOS. Docker startup не зависит от Makefile; на любой машине с Docker Compose можно использовать `docker compose up -d --build`.
