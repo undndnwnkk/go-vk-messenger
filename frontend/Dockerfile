@@ -13,7 +13,9 @@ ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29.8-alpine AS web
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24 AS web
+USER root
+RUN apk upgrade --no-cache
 
 ENV API_UPSTREAM=app:8080
 
