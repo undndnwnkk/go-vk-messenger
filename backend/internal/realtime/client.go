@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -74,6 +75,27 @@ func (c *Client) WriteLoop(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+func (c *Client) PingLoop(ctx context.Context, interval, timeout time.Duration) error {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			if err := c.ping(ctx, timeout); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (c *Client) ping(ctx context.Context, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return c.conn.Ping(ctx)
 }
 
 func (c *Client) Close(status websocket.StatusCode, reason string) {
