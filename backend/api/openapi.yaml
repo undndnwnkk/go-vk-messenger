@@ -762,7 +762,8 @@ components:
           type: string
           description: |
             Stable machine-readable code; branch on this, not on `message`.
-            Known codes: invalid_request, missing_header, invalid_authorization,
+            Known codes: invalid_request, request_too_large, missing_header,
+            invalid_authorization,
             invalid_token, missing_user_id, unauthorized, invalid_credentials,
             invalid_username, invalid_password, user_exists, invalid_id,
             user_not_found, same_user, invalid_title, chat_not_found,
