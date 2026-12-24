@@ -162,7 +162,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/UserSummary' }
         '400':
-          description: '`invalid_limit`'
+          description: '`invalid_limit`, `invalid_text`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -460,7 +460,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
         '400':
-          description: '`invalid_request`, `invalid_id`, `empty_message`, `message_too_long`, `invalid_message_id`, `invalid_client_message_id`'
+          description: '`invalid_request`, `invalid_id`, `empty_message`, `message_too_long`, `invalid_text`, `invalid_message_id`, `invalid_client_message_id`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -510,7 +510,7 @@ paths:
                 maxItems: 50
                 items: { $ref: '#/components/schemas/Message' }
         '400':
-          description: '`invalid_id`, `empty_search_query`'
+          description: '`invalid_id`, `empty_search_query`, `invalid_text`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -538,7 +538,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
         '400':
-          description: '`invalid_request`, `invalid_id`, `invalid_message_id`, `empty_message`, `message_too_long`'
+          description: '`invalid_request`, `invalid_id`, `invalid_message_id`, `empty_message`, `message_too_long`, `invalid_text`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -766,7 +766,7 @@ components:
             user_not_found, same_user, invalid_title, chat_not_found,
             member_not_found, already_member, cannot_remove_owner,
             cannot_modify_direct, forbidden, message_not_found, invalid_message_id,
-            empty_message, message_too_long, invalid_limit, invalid_cursor,
+            empty_message, message_too_long, invalid_text, invalid_limit, invalid_cursor,
             empty_search_query, invalid_reaction, invalid_client_message_id,
             client_message_id_conflict, rate_limited,
             service_unavailable, internal_error, id_not_found.
