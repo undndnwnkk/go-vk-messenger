@@ -55,7 +55,7 @@ export function ChatHeader({
       )}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <h1 className="m-0 truncate text-[16px] leading-[22px] font-semibold">{title}</h1>
+          <h2 className="m-0 truncate text-[16px] leading-[22px] font-semibold">{title}</h2>
           {chat?.muted && (
             <span className="flex-none text-text-3">
               <Icon name="muted" size={16} />

@@ -77,9 +77,9 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
   return (
     <div className="flex h-full overflow-hidden bg-surface">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 py-6 desk:px-16 desk:py-8">
-        <div className="flex-none">
+        <header className="flex-none">
           <Logo />
-        </div>
+        </header>
         <main className="flex min-h-0 flex-1 items-center justify-center py-8">
           <div className="flex w-full max-w-[400px] flex-col gap-6">
             <nav aria-label="Account" className="flex gap-1 rounded-md bg-sunken p-1">
@@ -100,9 +100,9 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
             {footer}
           </div>
         </main>
-        <div className="flex flex-none gap-5 text-sm text-text-3">
+        <footer className="flex flex-none gap-5 text-sm text-text-3">
           <span>Plover</span>
-        </div>
+        </footer>
       </div>
       <Decoration />
     </div>

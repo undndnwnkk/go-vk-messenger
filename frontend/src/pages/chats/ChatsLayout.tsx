@@ -16,8 +16,9 @@ export function ChatsLayout() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-bg-app">
       <ConnectionBanner />
-      <div className="flex min-h-0 flex-1">
-        <aside
+      <main className="flex min-h-0 flex-1">
+        <h1 className="sr-only">Chats</h1>
+        <div
           className={`${chatOpen ? "hidden desk:flex" : "flex"} w-full flex-none flex-col bg-surface desk:w-list desk:border-r desk:border-border`}
         >
           <header className="flex h-header-mobile flex-none items-center gap-2 pr-3 pl-5 desk:h-header">
@@ -43,13 +44,14 @@ export function ChatsLayout() {
           </div>
           <ChatList filter={filter} onNewChat={setNewChatMode} />
           <AccountFooter />
-        </aside>
-        <main
+        </div>
+        <section
+          aria-label="Conversation"
           className={`${chatOpen ? "flex" : "hidden desk:flex"} min-w-0 flex-1 flex-col bg-chat-bg`}
         >
           <Outlet />
-        </main>
-      </div>
+        </section>
+      </main>
       <NewChatDialog
         mode={newChatMode}
         onClose={() => {

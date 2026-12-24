@@ -4,9 +4,10 @@ import { StatePanel } from "../components/StatePanel";
 
 export function NotFoundPage() {
   return (
-    <div className="flex h-full flex-col bg-bg-app">
+    <main className="flex h-full flex-col bg-bg-app">
       <StatePanel
         visual={null}
+        headingLevel="h1"
         title="Page not found"
         description="The page you're looking for doesn't exist."
       >
@@ -17,6 +18,6 @@ export function NotFoundPage() {
           Go to chats
         </Link>
       </StatePanel>
-    </div>
+    </main>
   );
 }
