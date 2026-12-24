@@ -11,13 +11,14 @@
     "predev": "npm run gen:api",
     "dev": "vite",
     "prebuild": "npm run gen:api",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b tsconfig.app.json tsconfig.node.json && vite build",
     "preview": "vite preview",
     "pretypecheck": "npm run gen:api",
     "typecheck": "tsc -b",
     "pretest": "npm run gen:api",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
     "prelint": "npm run gen:api",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write ."
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

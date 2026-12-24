@@ -327,6 +327,41 @@ test("reconnectNow skips the remaining backoff", () => {
   expect(sockets).toHaveLength(2);
 });
 
+test("dropConnection closes a live socket at once and fails sends waiting for an ack", async () => {
+  const { client, sockets, statuses, last } = setup();
+  client.start();
+  last().open();
+  const pending = client.sendMessage({ chat_id: "chat-1", content: "hi" });
+
+  client.dropConnection();
+
+  expect(sockets[0]?.closed).toBe(true);
+  expect(client.getStatus()).toBe("reconnecting");
+  expect(statuses.at(-1)).toBe("reconnecting");
+  await expect(pending).rejects.toMatchObject({ code: CONNECTION_LOST });
+  await expect(client.sendMessage({ chat_id: "chat-1", content: "hi" })).rejects.toMatchObject({
+    code: NOT_CONNECTED,
+  });
+
+  client.dropConnection();
+  vi.advanceTimersByTime(750);
+  expect(sockets).toHaveLength(2);
+  last().open();
+  expect(client.getStatus()).toBe("open");
+});
+
+test("dropConnection does nothing once the client is stopped", () => {
+  const { client, sockets } = setup();
+  client.start();
+  client.stop();
+
+  client.dropConnection();
+  vi.advanceTimersByTime(60_000);
+
+  expect(sockets).toHaveLength(1);
+  expect(client.getStatus()).toBe("stopped");
+});
+
 test("stops when there is no token to connect with", () => {
   const { client, sockets, setToken, last } = setup();
   client.start();

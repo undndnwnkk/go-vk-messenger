@@ -350,6 +350,17 @@ Replies additionally require `20261007000200_add_message_replies.sql`, applied b
 
 Reactions and mute require `20261007000300_add_message_reactions.sql` and `20261007000400_add_chat_mute.sql`. Apply them with the same Docker upgrade commands above or `make migrate-up` before starting the new binary. Existing messages start with no reactions; existing memberships start unmuted. Rollbacks remove reactions/mute preferences but preserve messages and memberships.
 
+## End-to-end tests
+
+Playwright drives the production build in Chromium against the real backend in Docker Compose: two users sign up and open a direct chat, a message from one browser appears in the other in real time, an edit and a reaction are visible to both, and messages written while either side is offline are delivered exactly once after reconnecting.
+
+```bash
+cd frontend && npm install && npx playwright install chromium && cd ..
+make e2e
+```
+
+`make e2e` starts an isolated compose project `plover-e2e` (web on 18088, API on 18080, PostgreSQL on 15432, configurable with `E2E_WEB_PORT`, `E2E_HTTP_PORT`, `E2E_DB_PORT`), waits for every healthcheck, runs the suite, prints the `app` and `web` logs if something failed and removes the stack with its volumes. To keep the stack between runs use `make e2e-up`, `make e2e-run` (extra Playwright flags via `E2E_ARGS`, e.g. `E2E_ARGS="--headed"`) and `make e2e-down`. Against any running instance: `cd frontend && E2E_BASE_URL=http://localhost:8088 npm run e2e`. See [ADR 0011](docs/adr/0011-e2e-tests-against-compose.md).
+
 ## Makefile
 
 ```bash
@@ -370,6 +381,11 @@ make docker-down
 make docker-reset
 make docker-logs
 make docker-ps
+
+make e2e
+make e2e-up
+make e2e-run
+make e2e-down
 ```
 
 The Makefile is written for GNU Make on Linux/macOS. Docker startup does not depend on Makefile; use `docker compose up -d --build` on any machine with Docker Compose.

@@ -18,6 +18,10 @@ design asks for optimistic `sending` / `sent` / `failed` states and a
   base, 30 s cap, reset after a successful open), pings every 25 s and drops the
   socket when 10 s pass without any frame. The socket factory, random source and
   timings are injectable so unit tests use a fake socket and fake timers.
+- The provider follows the browser's network events: `offline` drops the socket
+  at once, so the banner shows and new messages wait in the queue instead of
+  going into a dead socket until the ping timeout; `online` skips the remaining
+  backoff and reconnects right away.
 - Every send carries a `client_message_id` (ADR 0008): the outbox entry's random
   ID. Acks and errors are matched to sends by that ID; frames without one fall
   back to FIFO order. Sends waiting for an ack are rejected with `connection_lost`
