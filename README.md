@@ -299,7 +299,7 @@ MIGRATIONS_DIR=./migrations
 HTTP_PORT=8080
 
 JWT_SECRET=dev-secret-change-me
-JWT_TTL=15m
+JWT_TTL=12h
 
 CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```

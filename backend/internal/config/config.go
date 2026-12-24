@@ -64,7 +64,7 @@ func (c *Config) Load() error {
 		return errors.New("JWT_SECRET is required")
 	}
 
-	accessTTL, err := parseJWTTTL(getEnv("JWT_TTL", "15"))
+	accessTTL, err := parseJWTTTL(getEnv("JWT_TTL", "12h"))
 	if err != nil {
 		return fmt.Errorf("invalid JWT_TTL: %w", err)
 	}
