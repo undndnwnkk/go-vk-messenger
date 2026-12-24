@@ -47,6 +47,30 @@ func TestSendReplaysAnAlreadySavedClientMessageID(t *testing.T) {
 	}
 }
 
+func TestSendDoesNotReplayToARemovedMember(t *testing.T) {
+	repo := &messageRepoStub{byClientID: &model.Message{ID: 42, ChatID: messageChat, SenderID: messageUser, Content: "hi"}}
+	msg, err := messageTestService(repo, repository.ErrChatNotFound).Send(context.Background(), messageUser, messageChat, model.CreateMessageRequest{Content: "hi", ClientMessageID: clientID("c-1")})
+	if !errors.Is(err, ErrChatNotFound) || msg != nil || repo.createCount != 0 {
+		t.Fatalf("msg=%+v err=%v creates=%d", msg, err, repo.createCount)
+	}
+}
+
+func TestSendReplaysRegardlessOfChatIDCase(t *testing.T) {
+	saved := &model.Message{ID: 42, ChatID: messageChat, SenderID: messageUser, Content: "hi"}
+	repo := &messageRepoStub{byClientID: saved}
+	msg, err := messageTestService(repo, nil).Send(context.Background(), messageUser, strings.ToUpper(messageChat), model.CreateMessageRequest{Content: "hi", ClientMessageID: clientID("c-1")})
+	if err != nil || msg != saved {
+		t.Fatalf("msg=%v err=%v", msg, err)
+	}
+}
+
+func TestSendReportsAMembershipLostDuringTheInsert(t *testing.T) {
+	repo := &messageRepoStub{createErr: repository.ErrMemberNotFound}
+	if _, err := messageTestService(repo, nil).Send(context.Background(), messageUser, messageChat, model.CreateMessageRequest{Content: "hi"}); !errors.Is(err, ErrChatNotFound) {
+		t.Fatalf("err = %v, want %v", err, ErrChatNotFound)
+	}
+}
+
 func TestSendRejectsAClientMessageIDFromAnotherChat(t *testing.T) {
 	repo := &messageRepoStub{byClientID: &model.Message{ID: 42, ChatID: "other-chat", SenderID: messageUser}}
 	_, err := messageTestService(repo, nil).Send(context.Background(), messageUser, messageChat, model.CreateMessageRequest{Content: "hi", ClientMessageID: clientID("c-1")})

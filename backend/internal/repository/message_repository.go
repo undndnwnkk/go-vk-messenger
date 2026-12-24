@@ -40,7 +40,7 @@ func (r *MessageRepository) Create(
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == clientMessageIDIndex {
 			return nil, ErrDuplicateClientMessageID
 		}
-		return nil, fmt.Errorf("error creating message: %w", err)
+		return nil, fmt.Errorf("error creating message: %w", writeRejection(ctx, r.db, chatID, senderID, err))
 	}
 
 	return res, nil
@@ -68,6 +68,24 @@ func scanMessage(row pgx.Row) (*model.Message, error) {
 	return &msg, nil
 }
 
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func writeRejection(ctx context.Context, db rowQuerier, chatID, userID string, err error) error {
+	if !errors.Is(err, ErrMessageNotFound) {
+		return err
+	}
+	var member bool
+	if checkErr := db.QueryRow(ctx, isMemberQuery, chatID, userID).Scan(&member); checkErr != nil {
+		return fmt.Errorf("check membership: %w", checkErr)
+	}
+	if !member {
+		return ErrMemberNotFound
+	}
+	return err
+}
+
 func (r *MessageRepository) GetByID(ctx context.Context, chatID string, messageID int64) (*model.Message, error) {
 	msg, err := scanMessage(r.db.QueryRow(ctx, `SELECT `+messageColumns+` FROM messages WHERE chat_id = $1 AND id = $2`, chatID, messageID))
 	if err != nil {
@@ -79,10 +97,10 @@ func (r *MessageRepository) GetByID(ctx context.Context, chatID string, messageI
 func (r *MessageRepository) Edit(ctx context.Context, chatID, senderID string, messageID int64, content string) (*model.Message, error) {
 	msg, err := scanMessage(r.db.QueryRow(ctx, `
 		UPDATE messages SET content = $4, edited_at = clock_timestamp()
-		WHERE chat_id = $1 AND sender_id = $2 AND id = $3 AND deleted_at IS NULL
+		WHERE chat_id = $1 AND sender_id = $2 AND id = $3 AND deleted_at IS NULL AND `+senderIsMember+`
 		RETURNING `+messageColumns, chatID, senderID, messageID, content))
 	if err != nil {
-		return nil, fmt.Errorf("edit message: %w", err)
+		return nil, fmt.Errorf("edit message: %w", writeRejection(ctx, r.db, chatID, senderID, err))
 	}
 	return msg, nil
 }
@@ -95,10 +113,10 @@ func (r *MessageRepository) Delete(ctx context.Context, chatID, senderID string,
 	defer tx.Rollback(ctx)
 	msg, err := scanMessage(tx.QueryRow(ctx, `
 		UPDATE messages SET content = '', deleted_at = clock_timestamp(), reactions_version = reactions_version + 1
-		WHERE chat_id = $1 AND sender_id = $2 AND id = $3 AND deleted_at IS NULL
+		WHERE chat_id = $1 AND sender_id = $2 AND id = $3 AND deleted_at IS NULL AND `+senderIsMember+`
 		RETURNING `+messageColumns, chatID, senderID, messageID))
 	if err != nil {
-		return nil, fmt.Errorf("delete message: %w", err)
+		return nil, fmt.Errorf("delete message: %w", writeRejection(ctx, tx, chatID, senderID, err))
 	}
 	if _, err := tx.Exec(ctx, "DELETE FROM message_reactions WHERE message_id = $1", messageID); err != nil {
 		return nil, fmt.Errorf("delete message reactions: %w", err)
@@ -183,14 +201,21 @@ const messageColumns = `id, chat_id, sender_id, content, created_at, edited_at, 
 	WHERE parent.chat_id = messages.chat_id AND parent.id = messages.reply_to_message_id) AS reply_to,
 	reactions_version, ` + messageReactionsJSON
 
+const senderIsMember = `EXISTS (SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2 FOR KEY SHARE)`
+
 var (
+	isMemberQuery      = "SELECT EXISTS (SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2)"
+	lockMemberQuery    = "SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2 FOR KEY SHARE"
 	createMessageQuery = `
 		INSERT INTO messages (chat_id, sender_id, content, reply_to_message_id, client_message_id)
-		SELECT $1, $2, $3, $4::bigint, $5
-		WHERE $4::bigint IS NULL OR EXISTS (
-			SELECT 1 FROM messages
-			WHERE chat_id = $1 AND id = $4 AND deleted_at IS NULL
-		)
+		SELECT member.chat_id, member.user_id, $3, $4::bigint, $5
+		FROM chat_members member
+		WHERE member.chat_id = $1 AND member.user_id = $2
+			AND ($4::bigint IS NULL OR EXISTS (
+				SELECT 1 FROM messages
+				WHERE chat_id = $1 AND id = $4 AND deleted_at IS NULL
+			))
+		FOR KEY SHARE OF member
 		RETURNING ` + messageColumns
 	beforeIDQuery = `
 		SELECT ` + messageColumns + `

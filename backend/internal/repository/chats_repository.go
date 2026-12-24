@@ -419,7 +419,7 @@ var (
 		ORDER BY m.joined_at, u.username
 	`
 	deleteMemberQuery              = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
-	lockChatQuery                  = "SELECT id FROM chats WHERE id = $1 FOR UPDATE"
+	lockChatQuery                  = "SELECT id FROM chats WHERE id = $1 FOR NO KEY UPDATE"
 	deleteMemberReturningRoleQuery = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2 RETURNING role"
 	promoteSuccessorQuery          = `
 		UPDATE chat_members SET role = 'admin'
