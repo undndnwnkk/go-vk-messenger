@@ -232,40 +232,38 @@ func (r *ChatRepository) AddMember(
 	userID string,
 	role model.ChatRole,
 ) error {
-	if _, err := r.db.Exec(ctx, insertMemberAtCurrentReadQuery, chatID, userID, role); err != nil {
+	return r.changeMembers(ctx, chatID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, insertMemberAtCurrentReadQuery, chatID, userID, role)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "chat_members_pkey" {
 			return ErrMemberAlreadyExists
 		}
-		return fmt.Errorf("add member: %w", err)
-	}
-	return nil
+		return err
+	})
 }
 
 func (r *ChatRepository) LeaveGroup(ctx context.Context, chatID, userID string) error {
+	return r.RemoveMember(ctx, chatID, userID)
+}
+
+func (r *ChatRepository) changeMembers(ctx context.Context, chatID string, change func(pgx.Tx) error) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("leave group transaction: %w", err)
+		return fmt.Errorf("change members transaction: %w", err)
 	}
 	defer tx.Rollback(ctx)
 
 	if _, err := tx.Exec(ctx, lockChatQuery, chatID); err != nil {
 		return fmt.Errorf("lock chat: %w", err)
 	}
-	var role model.ChatRole
-	if err := tx.QueryRow(ctx, deleteMemberReturningRoleQuery, chatID, userID).Scan(&role); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrMemberNotFound
-		}
-		return fmt.Errorf("leave group: %w", err)
+	if err := change(tx); err != nil {
+		return fmt.Errorf("change members: %w", err)
 	}
-	if role == model.Admin {
-		if _, err := tx.Exec(ctx, promoteSuccessorQuery, chatID); err != nil {
-			return fmt.Errorf("promote successor: %w", err)
-		}
+	if _, err := tx.Exec(ctx, promoteSuccessorQuery, chatID); err != nil {
+		return fmt.Errorf("promote successor: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("leave group transaction: %w", err)
+		return fmt.Errorf("change members transaction: %w", err)
 	}
 	return nil
 }
@@ -311,15 +309,16 @@ func (r *ChatRepository) RemoveMember(
 	chatID string,
 	userID string,
 ) error {
-	tag, err := r.db.Exec(ctx, deleteMemberQuery, chatID, userID)
-	if err != nil {
-		return fmt.Errorf("remove member: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrMemberNotFound
-	}
-
-	return nil
+	return r.changeMembers(ctx, chatID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, deleteMemberQuery, chatID, userID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrMemberNotFound
+		}
+		return nil
+	})
 }
 
 type chatSummaryColumns struct {
@@ -418,10 +417,9 @@ var (
 		WHERE m.chat_id = $1
 		ORDER BY m.joined_at, u.username
 	`
-	deleteMemberQuery              = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
-	lockChatQuery                  = "SELECT id FROM chats WHERE id = $1 FOR NO KEY UPDATE"
-	deleteMemberReturningRoleQuery = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2 RETURNING role"
-	promoteSuccessorQuery          = `
+	deleteMemberQuery     = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
+	lockChatQuery         = "SELECT id FROM chats WHERE id = $1 FOR NO KEY UPDATE"
+	promoteSuccessorQuery = `
 		UPDATE chat_members SET role = 'admin'
 		WHERE chat_id = $1
 		  AND NOT EXISTS (SELECT 1 FROM chat_members WHERE chat_id = $1 AND role = 'admin')
