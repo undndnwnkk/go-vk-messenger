@@ -26,3 +26,16 @@ backend changes.
   theft. Keep third-party scripts off the app and add a CSP before production.
 - Users are signed out when the token expires. Silent renewal needs a refresh
   endpoint on the backend.
+
+## Review (2026-12-24)
+
+- Sign-up always keeps the user signed in (`localStorage`); sign-in follows the
+  "Keep me signed in" checkbox.
+- The CSP asked for above is in place: the web container sends a policy that
+  allows scripts, styles and connections only from the app's origin plus Google
+  Fonts (ADR 0010), which limits what injected markup can load or send.
+- After a reload the app waits for `/me` before rendering. A 401 there signs the
+  user out as before; any other failure shows an error page with Try again and
+  Sign out instead of rendering with an unknown user (ADR 0013).
+- The trade-off is unchanged: tokens in Web Storage remain exposed to XSS until
+  the backend offers HttpOnly refresh cookies.

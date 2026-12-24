@@ -35,7 +35,18 @@ Options considered:
 
 ## Consequences
 
-- Frontend: always offer both subprotocols; check `ws.protocol === "messenger.v1"`.
+- Frontend: always offer both subprotocols. The server either echoes
+  `messenger.v1` or refuses the handshake, so the client does not re-check
+  `ws.protocol`.
 - Reconnecting with a fresh token needs no extra request.
 - If a proxy in front of the API logs `Sec-WebSocket-Protocol`, exclude that
   header from its logs.
+
+## Review (2026-12-24)
+
+Still accurate. Since ADR 0010 the browser reaches the WebSocket through the
+nginx container on the page's own origin, so the handshake is same-origin and the
+`CORS_ALLOWED_ORIGINS` path is used only by the Vite dev server. nginx's default
+access log format does not include `Sec-WebSocket-Protocol`, so the token does
+not reach the proxy logs. The token is read again on every reconnect (ADR 0007),
+which picks up a new one after the user signs in again.
