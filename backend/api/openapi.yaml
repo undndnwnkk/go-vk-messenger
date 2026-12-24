@@ -16,6 +16,8 @@ info:
     - List endpoints always return a JSON array (`[]` when empty), never `null`.
     - Every error response uses the `Error` envelope. Exception: unknown routes
       return chi's plain-text `404 page not found`.
+    - Request bodies are limited to 1 MiB; a larger `Content-Length` gets 413
+      `request_too_large`.
     - Browser access is governed by the `CORS_ALLOWED_ORIGINS` allowlist.
 
     Realtime events are delivered over the WebSocket at `/api/v1/ws`. Their

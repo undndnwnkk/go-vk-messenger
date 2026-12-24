@@ -997,6 +997,7 @@ Read position двигается только вперёд.
 ```text
 invalid_credentials
 invalid_request
+request_too_large
 invalid_id
 chat_not_found
 message_not_found
