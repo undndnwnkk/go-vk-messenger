@@ -193,11 +193,14 @@ export function recordNewMessage(
     created_at: message.created_at,
   };
   const fromOthers = message.sender_id !== me?.id;
-  const update = (current: Chat): Chat => ({
-    ...current,
-    last_message: lastMessage,
-    unread_count: current.unread_count + (fromOthers ? 1 : 0),
-  });
+  const update = (current: Chat): Chat =>
+    current.last_message !== undefined && current.last_message.id >= message.id
+      ? current
+      : {
+          ...current,
+          last_message: lastMessage,
+          unread_count: current.unread_count + (fromOthers ? 1 : 0),
+        };
   queryClient.setQueryData<Chat>(queryKeys.chat(chat.id), (current) =>
     current ? update(current) : current,
   );
