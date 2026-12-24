@@ -140,7 +140,7 @@ func (r *ChatRepository) GetByIDForUser(
 	var chat model.Chat
 
 	var summary chatSummaryColumns
-	dest := append([]any{&chat.ID, &chat.Type, &chat.Title, &chat.CreatedBy, &chat.CreatedAt, &chat.Muted, &chat.MuteVersion}, summary.targets()...)
+	dest := append([]any{&chat.ID, &chat.Type, &chat.Title, &chat.CreatedBy, &chat.CreatedAt, &chat.LastReadMessageID, &chat.UnreadCount, &chat.Muted, &chat.MuteVersion}, summary.targets()...)
 	if err := r.db.QueryRow(ctx, getByIDForUserQuery, chatID, userID).Scan(dest...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrChatNotFound
@@ -382,18 +382,20 @@ var (
 	chatSummarySelect            = `
         peer.id, peer.username,
         lm.id, lm.sender_id, lm_sender.username, lm.content, lm.deleted_at IS NOT NULL, lm.created_at`
-	getByIDForUserQuery = `
- SELECT c.id, c.type, c.title, c.created_by, c.created_at, cm.muted, cm.mute_version,` + chatSummarySelect + `
- FROM chats c JOIN chat_members cm ON cm.chat_id = c.id` + chatSummaryJoins("$2") + `
- WHERE c.id = $1 AND cm.user_id = $2`
-	getChatsByUserIDQuery = `
- SELECT c.id, c.type, c.title, c.created_by, c.created_at, cm.last_read_message_id,
+	chatMemberStateSelect = `
+        cm.last_read_message_id,
         (SELECT count(*) FROM messages m
          WHERE m.chat_id = c.id
            AND m.deleted_at IS NULL
-           AND m.sender_id <> $1
+           AND m.sender_id <> cm.user_id
            AND (cm.last_read_message_id IS NULL OR m.id > cm.last_read_message_id)) AS unread_count,
-        cm.muted, cm.mute_version,` + chatSummarySelect + `
+        cm.muted, cm.mute_version`
+	getByIDForUserQuery = `
+ SELECT c.id, c.type, c.title, c.created_by, c.created_at,` + chatMemberStateSelect + `,` + chatSummarySelect + `
+ FROM chats c JOIN chat_members cm ON cm.chat_id = c.id` + chatSummaryJoins("$2") + `
+ WHERE c.id = $1 AND cm.user_id = $2`
+	getChatsByUserIDQuery = `
+ SELECT c.id, c.type, c.title, c.created_by, c.created_at,` + chatMemberStateSelect + `,` + chatSummarySelect + `
  FROM chats c JOIN chat_members cm ON cm.chat_id = c.id` + chatSummaryJoins("$1") + `
  WHERE cm.user_id = $1
  ORDER BY COALESCE(lm.created_at, c.created_at) DESC, c.id`
