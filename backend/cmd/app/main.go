@@ -80,7 +80,7 @@ func run() error {
 		Middleware:       []func(http.Handler) http.Handler{metrics.Middleware, restapi.CORSMiddleware(cfg.CORSAllowedOrigins)},
 		WebSocketOrigins: cfg.CORSAllowedOrigins,
 	})
-	api := &http.Server{Addr: cfg.HTTPAddr(), Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	api := newAPIServer(cfg.HTTPAddr(), handler)
 	metricsMux := http.NewServeMux()
 	metricsMux.Handle("GET /metrics", metrics.Handler())
 	admin := &http.Server{Addr: cfg.MetricsAddr, Handler: metricsMux, ReadHeaderTimeout: 5 * time.Second}
@@ -116,4 +116,15 @@ func run() error {
 		return serveErr
 	}
 	return nil
+}
+
+func newAPIServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 }

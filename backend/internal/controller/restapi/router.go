@@ -43,6 +43,7 @@ func NewHandlerWithOptions(user service.UserService, jwtService *service.JWTServ
 	}
 	r := chi.NewRouter()
 	r.Use(opts.Middleware...)
+	r.Use(limitBody)
 
 	r.Get("/health", h.healthHandler)
 	r.Get("/ready", h.healthHandler)
