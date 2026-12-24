@@ -53,3 +53,9 @@ guess by comparing text in the reloaded history (ADR 0007).
 - `LeaveGroup` locks the chat row with `FOR NO KEY UPDATE` instead of `FOR UPDATE`.
   Inserting a message takes `FOR KEY SHARE` on the chat for its foreign key, and
   with `FOR UPDATE` a user sending and leaving at the same time could deadlock.
+- Adding, removing and leaving run in the same kind of transaction: lock the chat
+  row, change the member, promote a successor if no admin is left. Removing a
+  member did not take the lock before. If it ran while the last admin was leaving,
+  it could delete the successor who had just been promoted, and the group stayed
+  without an admin. Adding someone to a group that was becoming empty had the same
+  result.
