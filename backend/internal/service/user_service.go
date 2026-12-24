@@ -7,8 +7,10 @@ import (
 	"github.com/undndnwnkk/go-vk-messenger/internal/model"
 	"github.com/undndnwnkk/go-vk-messenger/internal/repository"
 	"golang.org/x/crypto/bcrypt"
+	"log"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,32}$`)
@@ -27,12 +29,17 @@ const (
 )
 
 type UserService struct {
-	repo       UserRepositoryInterface
-	jwtService *JWTService
+	repo         UserRepositoryInterface
+	jwtService   *JWTService
+	loginLimiter *LoginLimiter
 }
 
 func NewUserService(repo UserRepositoryInterface, jwtService *JWTService) *UserService {
-	return &UserService{repo: repo, jwtService: jwtService}
+	return NewUserServiceWithLimiter(repo, jwtService, NewLoginLimiter(NewMemoryAttempts(time.Now)))
+}
+
+func NewUserServiceWithLimiter(repo UserRepositoryInterface, jwtService *JWTService, limiter *LoginLimiter) *UserService {
+	return &UserService{repo: repo, jwtService: jwtService, loginLimiter: limiter}
 }
 
 func (s *UserService) Register(ctx context.Context, req model.CreateUserRequest) (string, error) {
@@ -67,10 +74,18 @@ func (s *UserService) Register(ctx context.Context, req model.CreateUserRequest)
 	return token, nil
 }
 
-func (s *UserService) Login(ctx context.Context, req model.CreateUserRequest) (string, error) {
+func (s *UserService) Login(ctx context.Context, req model.CreateUserRequest, address string) (string, error) {
 	username := normalizeUsername(req.Username)
-	if !storableText(username) {
+	if !validUsername(username) {
 		return "", ErrInvalidCredentials
+	}
+	allowed, err := s.loginLimiter.Check(ctx, username, address)
+	if err != nil {
+		log.Printf("login limiter failed: %v", err)
+		return "", ErrRateLimiterUnavailable
+	}
+	if !allowed {
+		return "", ErrTooManyLogins
 	}
 	user, err := s.repo.GetByUsername(ctx, username)
 	if err != nil {
@@ -82,6 +97,10 @@ func (s *UserService) Login(ctx context.Context, req model.CreateUserRequest) (s
 
 	if !checkPasswordHash(req.Password, user.PasswordHash) {
 		return "", ErrInvalidCredentials
+	}
+
+	if err := s.loginLimiter.Reset(ctx, username, address); err != nil {
+		log.Printf("login limiter reset failed: %v", err)
 	}
 
 	token, err := s.jwtService.GenerateToken(user.ID)
@@ -154,5 +173,6 @@ var (
 	ErrShortPassword      = errors.New("password too short")
 	ErrLongPassword       = errors.New("password too long")
 	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrTooManyLogins      = errors.New("too many login attempts")
 	ErrNilUser            = errors.New("repository returned nil user")
 )

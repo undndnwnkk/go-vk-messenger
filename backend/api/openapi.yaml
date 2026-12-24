@@ -101,7 +101,10 @@ paths:
     post:
       tags: [auth]
       summary: Log in and get an access token
-      description: Unknown username and wrong password both return `invalid_credentials`.
+      description: |
+        Unknown username and wrong password both return `invalid_credentials`.
+        Within 15 minutes a username allows 10 failed attempts from one client
+        address and 100 from all addresses together. A successful login resets both.
       operationId: login
       security: []
       requestBody:
@@ -121,7 +124,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`too_many_login_attempts`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: '`service_unavailable` (rate limiter backend unavailable)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/me:
     get:
       tags: [auth]

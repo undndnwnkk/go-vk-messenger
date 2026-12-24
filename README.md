@@ -3,7 +3,7 @@
 [![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
 [![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
 [![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
-![Coverage](https://img.shields.io/badge/coverage-78.2%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-79.1%25-brightgreen)
 
 Plover is a realtime messenger: a Go backend (REST and WebSocket, PostgreSQL, Redis) and a React web client. Direct and group chats, replies, edits, deletions, reactions, read receipts, unread counters, in-chat search, sending while offline with automatic reconnect, light and dark themes, full keyboard and screen reader support. Everything starts with one `docker compose up`.
 
@@ -99,6 +99,7 @@ Read status:
 Protection and lifecycle:
 
 - per-user message rate limit;
+- login attempts limited per username and client address;
 - slow WebSocket clients are removed;
 - WebSocket pings detect dead connections, and a connection ends when its JWT expires;
 - request bodies are limited to 1 MiB, slow HTTP connections time out;
@@ -302,9 +303,12 @@ JWT_SECRET=dev-secret-change-me
 JWT_TTL=12h
 
 CORS_ALLOWED_ORIGINS=http://localhost:5173
+TRUSTED_PROXIES=
 ```
 
 `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist of browser origins (`scheme://host[:port]`, exact match). Allowed origins get `Access-Control-Allow-Origin` and preflight answers (methods `GET, POST, PUT, PATCH, DELETE`, headers `Authorization, Content-Type`); others get no CORS headers. Wildcards and paths are rejected at startup. Credentials mode is off because the API uses the `Authorization` header, not cookies. Empty (the default) disables CORS.
+
+`TRUSTED_PROXIES` is a comma-separated list of CIDRs. The login limit counts attempts per client address, and `X-Forwarded-For` is believed only when the request comes from one of these networks. Empty (the default) ignores the header; Compose sets `172.16.0.0/12`, where Docker puts the nginx container. If your Compose network is elsewhere, set the variable in `backend/.env` and pass `--env-file backend/.env`.
 
 For Docker Compose, the app container overrides `DB_HOST` to `db`, because containers must connect to PostgreSQL by compose service name, not by `localhost`. PostgreSQL 18 data is persisted by mounting the named volume at `/var/lib/postgresql`, which matches the official image data root layout for PostgreSQL 18+.
 
@@ -316,6 +320,7 @@ Startup validation:
 
 - missing `JWT_SECRET` fails startup with a clear error;
 - invalid `JWT_TTL` fails startup;
+- invalid `TRUSTED_PROXIES` or `CORS_ALLOWED_ORIGINS` fails startup;
 - unavailable PostgreSQL fails startup during `Ping`, before serving requests.
 
 ## Run with Docker
@@ -508,7 +513,7 @@ Backend checks:
 - test coverage (the total is written to the run summary page);
 - two-replica smoke test: cross-replica delivery and the shared rate limit.
 
-Current coverage: **78.2%** of statements (`go test -coverprofile ./...`, including the `cmd/` entrypoints at 0%). Locally:
+Current coverage: **79.1%** of statements (`go test -coverprofile ./...`, including the `cmd/` entrypoints at 0%). Locally:
 
 ```bash
 make cover                       # per-package and total coverage
@@ -636,6 +641,8 @@ Response:
   "token_type": "Bearer"
 }
 ```
+
+Ten failed attempts for one username from one client address, or a hundred from all addresses together, return `429 too_many_login_attempts` until 15 minutes have passed since they were made. A successful login resets the count. See [ADR 0019](docs/adr/0019-login-attempt-limits.md).
 
 ### Current user
 
@@ -1040,6 +1047,7 @@ chat_not_found
 message_not_found
 forbidden
 rate_limited
+too_many_login_attempts
 internal_error
 ```
 

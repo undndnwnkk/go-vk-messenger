@@ -132,7 +132,7 @@ func TestUserServiceLoginSuccess(t *testing.T) {
 	token, err := svc.Login(context.Background(), model.CreateUserRequest{
 		Username: "ALICE",
 		Password: "verysecret",
-	})
+	}, "192.0.2.1")
 	if err != nil {
 		t.Fatalf("Login returned error: %v", err)
 	}
@@ -148,10 +148,10 @@ func TestUserServiceLoginInvalidCredentials(t *testing.T) {
 		t.Fatalf("Register returned error: %v", err)
 	}
 
-	if _, err := svc.Login(context.Background(), model.CreateUserRequest{Username: "alice", Password: "wrongpassword"}); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := svc.Login(context.Background(), model.CreateUserRequest{Username: "alice", Password: "wrongpassword"}, "192.0.2.1"); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("wrong password error = %v, want %v", err, ErrInvalidCredentials)
 	}
-	if _, err := svc.Login(context.Background(), model.CreateUserRequest{Username: "missing", Password: "verysecret"}); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := svc.Login(context.Background(), model.CreateUserRequest{Username: "missing", Password: "verysecret"}, "192.0.2.1"); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("wrong username error = %v, want %v", err, ErrInvalidCredentials)
 	}
 }

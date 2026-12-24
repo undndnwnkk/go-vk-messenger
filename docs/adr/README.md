@@ -23,3 +23,4 @@ was decided and what it costs. Newer records can review or extend older ones.
 | [0016](0016-resync-after-a-lost-redis-subscription.md) | Close local WebSockets after a lost Redis subscription |
 | [0017](0017-websocket-timeouts.md) | WebSocket pings and event timeouts |
 | [0018](0018-events-that-race-with-rest-loads.md) | Replay events that race with REST loads |
+| [0019](0019-login-attempt-limits.md) | Limit login attempts per username and client address |

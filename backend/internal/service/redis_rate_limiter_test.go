@@ -97,3 +97,52 @@ func TestRedisRateLimitSharedAcrossInstances(t *testing.T) {
 		t.Fatal("Redis failure should fail closed")
 	}
 }
+
+func TestRedisLoginLimitSharedAcrossInstances(t *testing.T) {
+	url := os.Getenv("TEST_REDIS_URL")
+	if url == "" {
+		t.Skip("set TEST_REDIS_URL for Redis integration tests")
+	}
+	opts, err := redis.ParseURL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1, c2 := redis.NewClient(opts), redis.NewClient(opts)
+	defer c1.Close()
+	defer c2.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	prefix := "test:" + rand.Text()
+	keys := []string{prefix + ":rate:login:alice", prefix + ":rate:login:alice:192.0.2.1"}
+	defer c1.Del(context.Background(), keys...)
+	limiters := []*LoginLimiter{NewLoginLimiter(NewRedisRateLimiter(c1, prefix)), NewLoginLimiter(NewRedisRateLimiter(c2, prefix))}
+
+	var allowed atomic.Int64
+	var wg sync.WaitGroup
+	for i := range LoginLimitPerAddress * 4 {
+		wg.Go(func() {
+			ok, err := limiters[i%2].Check(ctx, "alice", "192.0.2.1")
+			if err != nil {
+				t.Error(err)
+			}
+			if ok {
+				allowed.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if allowed.Load() != LoginLimitPerAddress {
+		t.Fatalf("allowed = %d, want %d", allowed.Load(), LoginLimitPerAddress)
+	}
+	for _, key := range keys {
+		if ttl, err := c1.PTTL(ctx, key).Result(); err != nil || ttl <= 0 || ttl > LoginLimitWindow {
+			t.Fatalf("%s ttl=%v err=%v", key, ttl, err)
+		}
+	}
+	if err := limiters[0].Reset(ctx, "alice", "192.0.2.1"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := limiters[1].Check(ctx, "alice", "192.0.2.1"); err != nil || !ok {
+		t.Fatalf("after reset ok=%v err=%v", ok, err)
+	}
+}

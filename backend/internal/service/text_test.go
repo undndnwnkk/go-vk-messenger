@@ -32,7 +32,7 @@ func TestTextThatPostgresCannotStoreIsRejected(t *testing.T) {
 			if _, err := userService.SearchUsers(ctx, messageUser, text, 10); !errors.Is(err, ErrInvalidText) {
 				t.Errorf("user search: %v", err)
 			}
-			if _, err := userService.Login(ctx, model.CreateUserRequest{Username: text, Password: "password"}); !errors.Is(err, ErrInvalidCredentials) {
+			if _, err := userService.Login(ctx, model.CreateUserRequest{Username: text, Password: "password"}, "192.0.2.1"); !errors.Is(err, ErrInvalidCredentials) {
 				t.Errorf("login: %v", err)
 			}
 			chats := NewChatService(&chatRepoStub{}, *userService)

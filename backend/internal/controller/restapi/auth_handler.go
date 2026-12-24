@@ -33,7 +33,7 @@ func (h *Handler) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.user.Login(r.Context(), req)
+	token, err := h.user.Login(r.Context(), req, clientAddress(r, h.trustedProxies))
 	if err != nil {
 		WriteServiceError(w, err)
 		return

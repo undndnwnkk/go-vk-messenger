@@ -3,7 +3,7 @@
 [![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
 [![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
 [![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
-![Coverage](https://img.shields.io/badge/coverage-78.2%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-79.1%25-brightgreen)
 
 Plover — мессенджер реального времени: бэкенд на Go (REST и WebSocket, PostgreSQL, Redis) и веб-клиент на React. Личные и групповые чаты, ответы, правка и удаление, реакции, отметки о прочтении, счётчики непрочитанного, поиск по переписке, отправка без сети с автоматическим переподключением, светлая и тёмная темы, полная поддержка клавиатуры и скринридеров. Всё поднимается одной командой `docker compose up`.
 
@@ -99,6 +99,7 @@ Read status:
 Protection and lifecycle:
 
 - per-user message rate limit;
+- лимит попыток входа по username и адресу клиента;
 - slow WebSocket clients удаляются из Hub;
 - WebSocket ping находит мёртвые соединения, а по истечении JWT соединение закрывается;
 - тело запроса ограничено 1 МиБ, медленные HTTP-соединения закрываются по таймауту;
@@ -302,9 +303,12 @@ JWT_SECRET=dev-secret-change-me
 JWT_TTL=12h
 
 CORS_ALLOWED_ORIGINS=http://localhost:5173
+TRUSTED_PROXIES=
 ```
 
 `CORS_ALLOWED_ORIGINS` — список разрешённых browser origins через запятую (`scheme://host[:port]`, точное совпадение). Разрешённые origins получают `Access-Control-Allow-Origin` и ответы на preflight (методы `GET, POST, PUT, PATCH, DELETE`, заголовки `Authorization, Content-Type`); остальные — без CORS-заголовков. Wildcard и пути отклоняются при старте. Credentials mode выключен: API использует заголовок `Authorization`, а не cookies. Пустое значение (по умолчанию) отключает CORS.
+
+`TRUSTED_PROXIES` — список CIDR через запятую. Лимит входа считает попытки по адресу клиента, а заголовку `X-Forwarded-For` сервер верит, только если запрос пришёл из этих сетей. Пустое значение (по умолчанию) отключает заголовок; Compose ставит `172.16.0.0/12`, где Docker размещает контейнер nginx. Если сеть Compose в другом диапазоне, задай переменную в `backend/.env` и передай `--env-file backend/.env`.
 
 Для Docker Compose app container переопределяет `DB_HOST=db`, потому что внутри docker network PostgreSQL доступен по имени service, а не через `localhost`. Для PostgreSQL 18 named volume монтируется в `/var/lib/postgresql`, что соответствует актуальному data root layout официального image PostgreSQL 18+.
 
@@ -316,6 +320,7 @@ Startup validation:
 
 - без `JWT_SECRET` приложение падает при старте с понятной ошибкой;
 - некорректный `JWT_TTL` ломает startup;
+- некорректный `TRUSTED_PROXIES` или `CORS_ALLOWED_ORIGINS` ломает startup;
 - недоступный PostgreSQL ломает startup на `Ping`, до обработки запросов.
 
 ## Запуск через Docker
@@ -494,7 +499,7 @@ Makefile написан под GNU Make на Linux/macOS. Docker startup не з
 - покрытие тестами (итог выводится на странице summary каждого запуска);
 - smoke test двух реплик: доставка между репликами и общий rate limit.
 
-Текущее покрытие: **78,2%** statements (`go test -coverprofile ./...`, с учётом точек входа `cmd/` с 0%). Локально:
+Текущее покрытие: **79,1%** statements (`go test -coverprofile ./...`, с учётом точек входа `cmd/` с 0%). Локально:
 
 ```bash
 make cover                       # покрытие по пакетам и итог
@@ -622,6 +627,8 @@ Response:
   "token_type": "Bearer"
 }
 ```
+
+Десять неудачных попыток для одного username с одного адреса или сто со всех адресов вместе дают `429 too_many_login_attempts`, пока с момента этих попыток не пройдёт 15 минут. Успешный вход сбрасывает счётчик. См. [ADR 0019](docs/adr/0019-login-attempt-limits.md).
 
 ### Current user
 
@@ -1007,6 +1014,7 @@ chat_not_found
 message_not_found
 forbidden
 rate_limited
+too_many_login_attempts
 internal_error
 ```
 

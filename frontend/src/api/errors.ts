@@ -40,6 +40,7 @@ export function toApiError(status: number, body: unknown): ApiError {
 const friendlyMessages: Record<string, string> = {
   [NETWORK_ERROR]: "Can't reach the server. Check your connection and try again.",
   invalid_credentials: "Wrong username or password.",
+  too_many_login_attempts: "Too many failed sign-ins. Try again in 15 minutes.",
   user_exists: "That username is taken.",
   invalid_username: "Use 3 to 32 lowercase letters, digits or underscores.",
   invalid_password: "Use 8 to 72 characters.",
