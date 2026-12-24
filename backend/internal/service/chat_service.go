@@ -180,6 +180,14 @@ func (s *ChatService) GetMembersByChatID(ctx context.Context, currentUserID, cha
 	return members, nil
 }
 
+func (s *ChatService) ListRecipients(ctx context.Context, chatID string) ([]model.ChatMember, error) {
+	members, err := s.repo.ListMembers(ctx, chatID)
+	if err != nil {
+		return nil, chatRepoError(err)
+	}
+	return members, nil
+}
+
 func (s *ChatService) MarkRead(ctx context.Context, userID, chatID string, messageID int64) (*model.ChatReadState, bool, error) {
 	if messageID <= 0 {
 		return nil, false, ErrInvalidMessageID

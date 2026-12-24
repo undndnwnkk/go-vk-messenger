@@ -26,7 +26,7 @@ func (h *Handler) setReactionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if changed {
-		if err := h.notifier.NotifyReactionsUpdated(r.Context(), userID, state); err != nil {
+		if err := h.notifier.NotifyReactionsUpdated(r.Context(), state); err != nil {
 			log.Printf("reactions broadcast failed: %v", err)
 		}
 	}

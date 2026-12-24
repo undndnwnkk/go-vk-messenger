@@ -120,7 +120,7 @@ func (h *Handler) markChatReadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if advanced {
-		if err := h.notifier.NotifyReadUpdated(r.Context(), userID, state); err != nil {
+		if err := h.notifier.NotifyReadUpdated(r.Context(), state); err != nil {
 			log.Printf("read updated broadcast failed: %v", err)
 		}
 	}

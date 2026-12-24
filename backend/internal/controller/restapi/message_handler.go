@@ -31,7 +31,7 @@ func (h *Handler) createMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.notifier.NotifyMessageCreated(r.Context(), userID, res); err != nil {
+	if err := h.notifier.NotifyMessageCreated(r.Context(), res); err != nil {
 		log.Printf("http message created broadcast failed: %v", err)
 	}
 
@@ -59,7 +59,7 @@ func (h *Handler) editMessageHandler(w http.ResponseWriter, r *http.Request) {
 		WriteServiceError(w, err)
 		return
 	}
-	if err := h.notifier.NotifyMessageUpdated(r.Context(), userID, realtime.EventMessageEdited, msg); err != nil {
+	if err := h.notifier.NotifyMessageUpdated(r.Context(), realtime.EventMessageEdited, msg); err != nil {
 		log.Printf("http message edited broadcast failed: %v", err)
 	}
 	WriteJSON(w, http.StatusOK, msg)
@@ -81,7 +81,7 @@ func (h *Handler) deleteMessageHandler(w http.ResponseWriter, r *http.Request) {
 		WriteServiceError(w, err)
 		return
 	}
-	if err := h.notifier.NotifyMessageUpdated(r.Context(), userID, realtime.EventMessageDeleted, msg); err != nil {
+	if err := h.notifier.NotifyMessageUpdated(r.Context(), realtime.EventMessageDeleted, msg); err != nil {
 		log.Printf("http message deleted broadcast failed: %v", err)
 	}
 	WriteJSON(w, http.StatusOK, msg)
