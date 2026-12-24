@@ -38,3 +38,18 @@ guess by comparing text in the reloaded history (ADR 0007).
   Clients already merge messages by ID, so this is harmless and keeps the handler
   simple.
 - `cannot_remove_self` is gone from the API.
+
+## Update (2026-12-24)
+
+- A replay is answered only after the same access check as a new send. Before, a
+  removed member could repeat an old `client_message_id` and get the saved message
+  with its current reactions and the current text of the message it replied to,
+  including edits made after the removal.
+- Sending, editing, deleting and reacting check membership in the statement (or
+  transaction) that writes, with `FOR KEY SHARE` on the member row. A separate
+  check followed by a write let a member who was removed in between still write.
+  Removing the member takes a conflicting lock, so one of the two waits. Read
+  updates do not conflict; a mute of the same member waits for the write.
+- `LeaveGroup` locks the chat row with `FOR NO KEY UPDATE` instead of `FOR UPDATE`.
+  Inserting a message takes `FOR KEY SHARE` on the chat for its foreign key, and
+  with `FOR UPDATE` a user sending and leaving at the same time could deadlock.
