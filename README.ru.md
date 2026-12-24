@@ -1300,3 +1300,7 @@ run REST and WebSocket smoke tests
 ```
 
 Для HTTPS deployment обязательно проверить WebSocket через `wss://`.
+
+## Лицензия
+
+[MIT](LICENSE)

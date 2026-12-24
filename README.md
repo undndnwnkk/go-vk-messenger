@@ -1432,3 +1432,7 @@ run REST and WebSocket smoke tests
 ```
 
 For HTTPS deployments, verify WebSocket through `wss://`.
+
+## License
+
+[MIT](LICENSE)
