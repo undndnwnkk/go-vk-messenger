@@ -659,7 +659,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token from `/auth/register` or `/auth/login` (TTL from `JWT_TTL`, default 15m).
+      description: Access token from `/auth/register` or `/auth/login` (TTL from `JWT_TTL`, default 12h).
     bearerSubprotocol:
       type: apiKey
       in: header

@@ -48,6 +48,20 @@ func TestLoadUsesHTTPPortAsPort(t *testing.T) {
 	}
 }
 
+func TestLoadDefaultsTokenLifetimeToTwelveHours(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-secret")
+	t.Setenv("JWT_TTL", "")
+	chdirTemp(t)
+
+	conf := NewConfig()
+	if err := conf.Load(); err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+	if conf.JWTConfig.TTL != 12*time.Hour {
+		t.Fatalf("token TTL = %v, want 12h", conf.JWTConfig.TTL)
+	}
+}
+
 func TestParseJWTTTL(t *testing.T) {
 	tests := []struct {
 		name  string

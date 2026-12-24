@@ -39,3 +39,13 @@ backend changes.
   Sign out instead of rendering with an unknown user (ADR 0013).
 - The trade-off is unchanged: tokens in Web Storage remain exposed to XSS until
   the backend offers HttpOnly refresh cookies.
+
+## Review (2026-12-25)
+
+- The default `JWT_TTL` is now 12h instead of 15m. Without a refresh endpoint the
+  short lifetime signed people out in the middle of a conversation, all the more
+  since the server closes the WebSocket when the token expires (ADR 0002).
+- 12 hours covers a working day. It is also how long a stolen token stays useful,
+  because the server cannot revoke one; changing `JWT_SECRET` signs everyone out.
+- A public deployment should get a short access token with a revocable refresh
+  token in an HttpOnly cookie instead of a longer `JWT_TTL`.
