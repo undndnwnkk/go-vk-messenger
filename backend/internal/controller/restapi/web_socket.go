@@ -101,7 +101,7 @@ func (h *Handler) handleWebSocketSendMessage(ctx context.Context, client *realti
 	}
 
 	client.Send(realtime.MustEventJSON(realtime.EventMessageAck, messageAck{Message: msg, ClientMessageID: clientMessageID}))
-	if err := h.notifier.NotifyMessageCreated(ctx, userID, msg); err != nil {
+	if err := h.notifier.NotifyMessageCreated(ctx, msg); err != nil {
 		log.Printf("websocket message created broadcast failed: %v", err)
 	}
 }
