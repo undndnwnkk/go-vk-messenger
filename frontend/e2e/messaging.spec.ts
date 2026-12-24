@@ -111,3 +111,31 @@ test("messages survive a dropped connection on either side", async ({ signUp }) 
     await expect(feed(bob.page).getByText(text, { exact: true })).toHaveCount(1);
   }
 });
+
+test.describe("phone layout", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("a reply to a long message stays inside the screen", async ({ signUp }) => {
+    const alice = await signUp("alice");
+    const bob = await signUp("bob");
+    const chat = await startDirectChat(alice, bob);
+    await openChat(bob, chat, alice.username);
+    const long =
+      "Release notes, migration steps and the rollback plan are all in the shared document now";
+    await sendMessage(alice, long);
+
+    const menu = await openMessageMenu(bob, long);
+    await menu.getByRole("menuitem", { name: "Reply" }).click();
+    await sendMessage(bob, "Thanks, reading it now");
+
+    for (const member of [bob, alice]) {
+      const reply = messageArticle(member.page, "Thanks, reading it now");
+      await expect(reply).toBeVisible();
+      const quote = await reply.locator("div").filter({ hasText: long }).last().boundingBox();
+      const width = member.page.viewportSize()?.width ?? 0;
+      expect(quote).not.toBeNull();
+      expect(quote?.x ?? -1).toBeGreaterThanOrEqual(0);
+      expect((quote?.x ?? 0) + (quote?.width ?? Infinity)).toBeLessThanOrEqual(width);
+    }
+  });
+});

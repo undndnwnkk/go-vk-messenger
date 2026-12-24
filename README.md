@@ -1,13 +1,54 @@
-# Go VK Messenger
+# Plover · Go VK Messenger
 
 [![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
 [![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
 [![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
 ![Coverage](https://img.shields.io/badge/coverage-74.4%25-brightgreen)
 
-Backend for a small messenger written in Go. It supports registration and login, JWT authentication, direct and group chats, PostgreSQL persistence, REST message history, search, message editing and deletion, WebSocket realtime delivery, read status, unread counters, rate limiting, Docker startup, and SQL migrations.
+Plover is a realtime messenger: a Go backend (REST and WebSocket, PostgreSQL, Redis) and a React web client. Direct and group chats, replies, edits, deletions, reactions, read receipts, unread counters, in-chat search, sending while offline with automatic reconnect, light and dark themes, full keyboard and screen reader support. Everything starts with one `docker compose up`.
 
 Russian documentation is available in [README.ru.md](README.ru.md).
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Direct chat with replies, reactions, an edit and read receipts](docs/screenshots/chat-light.png) | ![Group chat with the group info panel in the dark theme](docs/screenshots/group-dark.png) |
+| ![Message actions: quick reactions, reply and more](docs/screenshots/message-menu.png) | ![Sign in](docs/screenshots/sign-in.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-list.png" alt="Chat list on a phone" width="260">
+  <img src="docs/screenshots/mobile-chat.png" alt="Conversation on a phone in the dark theme" width="260">
+</p>
+
+## How to run
+
+**Everything in Docker.** Needs only Docker with Compose v2.
+
+```bash
+git clone https://github.com/undndnwnkk/go-vk-messenger.git
+cd go-vk-messenger
+docker compose up -d --build
+```
+
+Open http://localhost:8088, create an account, then create a second one in a private window and start a chat between them. The API is on http://localhost:8080. Defaults come from `backend/.env.example`; ports, credentials and monitoring are described in [Run with Docker](#run-with-docker).
+
+**Frontend development** with hot reload against that backend (Node.js 22+):
+
+```bash
+cd frontend
+npm install
+cp .env.example .env.local
+npm run dev                      # http://localhost:5173
+```
+
+**Tests:**
+
+| What | Command |
+| --- | --- |
+| Backend unit, integration and race tests | `make test`, `make test-race` (integration tests need `TEST_DATABASE_URL`, see [Quality gate](#quality-gate)) |
+| Frontend lint, types and unit tests | `cd frontend && npm run lint && npm run typecheck && npm test` |
+| End-to-end and accessibility, against the real stack | `make e2e` (see [End-to-end tests](#end-to-end-tests)) |
 
 ## Features
 
@@ -61,36 +102,76 @@ Protection and lifecycle:
 - slow WebSocket clients are removed;
 - graceful shutdown closes active WebSocket clients and the PostgreSQL pool.
 
+Web client:
+
+- sign up and sign in, chat list with previews, unread counters and search;
+- direct and group chats, replies, edits, deletion, reactions, read receipts;
+- optimistic sending with sending, sent, read and failed states; messages written offline are queued and sent once after reconnecting;
+- in-chat search with highlighted matches, group info with members, roles, mute, add, remove and leave;
+- light and dark themes, phone and desktop layouts, keyboard navigation, screen reader announcements, Lighthouse accessibility 100;
+- a visible, recoverable state for every failed request.
+
 ## Architecture
 
-```text
-Client / Postman / WebSocket client
-      │
-      ├── HTTP REST
-      │
-      └── WebSocket
-            │
-            ▼
-      Go HTTP Server
-            │
-      Controllers / Handlers
-            │
-         Services
-            │
-       Repositories
-            │
-            ▼
-       PostgreSQL
-
-Realtime:
-Service / Notifier
-        │
-        ▼
-       Hub
-        │
-        ▼
-WebSocket Clients
+```mermaid
+flowchart LR
+  subgraph browser["Browser: React app"]
+    ui["Pages and components"]
+    cache["TanStack Query cache"]
+    outbox["Outbox"]
+    rt["RealtimeClient"]
+    ui --> cache
+    ui --> outbox
+    outbox --> rt
+    rt --> cache
+  end
+  subgraph stack["Docker Compose or Kubernetes"]
+    web["web: nginx, static bundle, same-origin proxy"]
+    app["app: Go HTTP + WebSocket, one or more replicas"]
+    pg[("PostgreSQL: source of truth")]
+    redis[("Redis: pub/sub fan-out, shared rate limit")]
+    migrate["migrate: goose, one-shot"]
+  end
+  cache -- "REST /api/v1" --> web
+  rt -- "WebSocket /api/v1/ws" --> web
+  web --> app
+  app --> pg
+  app <--> redis
+  migrate --> pg
 ```
+
+The browser talks to one origin: nginx serves the built bundle and proxies `/api/` and the WebSocket to the Go app, so there is no CORS and no API URL baked into the bundle ([ADR 0010](docs/adr/0010-frontend-container-and-same-origin-proxy.md)). The app is stateless; any number of replicas share PostgreSQL and Redis.
+
+Sending a message, including the case when the connection drops at the wrong moment:
+
+```mermaid
+sequenceDiagram
+  participant A as Alice's browser
+  participant S as app replica
+  participant DB as PostgreSQL
+  participant R as Redis
+  participant B as Bob's browser
+  A->>A: queue in outbox with client_message_id
+  A->>S: send_message
+  S->>DB: INSERT, unique per sender and client_message_id
+  S-->>A: message_ack
+  S->>R: publish message_created
+  R-->>S: every replica receives it
+  S-->>B: message_created
+  Note over A,S: Ack lost: reconnect and resend<br/>with the same id, the server<br/>returns the saved copy
+  Note over DB,B: Bob was offline: after reconnecting<br/>the client refetches chats<br/>and history over REST
+```
+
+Frontend layers:
+
+- `src/api`: a typed client generated from `backend/api/openapi.yaml`, query definitions, mutations and the helpers that merge server events into the cache.
+- `src/realtime`: `RealtimeClient` (socket, backoff, heartbeat, acks) and `Outbox` (pending, failed and resent messages), both plain TypeScript.
+- `src/pages` and `src/components`: screens and UI built from the design tokens in `docs/design`.
+- Server data lives only in the TanStack Query cache, unsent messages only in the outbox, the open chat in the URL; see [ADR 0014](docs/adr/0014-frontend-state-management.md).
+
+Decisions are recorded in [docs/adr](docs/adr/README.md).
+
+### Backend
 
 The project is a modular monolith. It is not split into microservices because this is an MVP with one deployment unit, lower operational complexity, and clear service/repository boundaries inside the codebase.
 
@@ -159,12 +240,20 @@ backend/                     Go module (go.mod, Dockerfile, .env)
   tests/infrastructure/      opt-in smoke test against two running replicas
   scripts/                   rate limit burst script
 frontend/                    React + TypeScript web client (Vite, Tailwind, TanStack Query)
-  src/api/                   typed client generated from backend/api/openapi.yaml
+  src/api/                   generated client, queries, mutations, cache helpers
   src/auth/                  AuthProvider, token storage, route guards
+  src/realtime/              WebSocket client, outbox, server event handling
   src/pages/                 /login, /register, /chats, /chats/:id
+  src/components/            shared UI: buttons, dialogs, state panels
+  e2e/                       Playwright end-to-end and accessibility tests
+  nginx/                     nginx config template for the web image
+  Dockerfile                 build with Node, serve with unprivileged nginx
 deploy/                      Kubernetes manifests and monitoring provisioning
-docker-compose.yml           local stack; builds images from ./backend
-.github/workflows/           CI workflow
+docs/adr/                    architecture decision records
+docs/design/                 design handoff and tokens
+docs/screenshots/            images used in this README
+docker-compose.yml           local stack: db, redis, migrate, app, web
+.github/workflows/           backend, frontend and containers workflows
 ```
 
 Go commands (`go run`, `go test`, goose) run from `backend/`. `make` targets run from the repository root.

@@ -1,13 +1,54 @@
-# Go VK Messenger
+# Plover · Go VK Messenger
 
 [![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
 [![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
 [![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
 ![Coverage](https://img.shields.io/badge/coverage-74.4%25-brightgreen)
 
-Backend небольшого мессенджера на Go. В проекте есть регистрация и логин, JWT-аутентификация, direct/group chats, PostgreSQL persistence, REST history, поиск, редактирование и удаление сообщений, WebSocket realtime delivery, read status, unread counters, rate limiting, Docker startup и SQL migrations.
+Plover — мессенджер реального времени: бэкенд на Go (REST и WebSocket, PostgreSQL, Redis) и веб-клиент на React. Личные и групповые чаты, ответы, правка и удаление, реакции, отметки о прочтении, счётчики непрочитанного, поиск по переписке, отправка без сети с автоматическим переподключением, светлая и тёмная темы, полная поддержка клавиатуры и скринридеров. Всё поднимается одной командой `docker compose up`.
 
 English documentation: [README.md](README.md).
+
+## Скриншоты
+
+| | |
+| --- | --- |
+| ![Личный чат с ответом, реакциями, правкой и отметками о прочтении](docs/screenshots/chat-light.png) | ![Групповой чат с панелью информации о группе в тёмной теме](docs/screenshots/group-dark.png) |
+| ![Действия с сообщением: быстрые реакции, ответ и другие](docs/screenshots/message-menu.png) | ![Вход](docs/screenshots/sign-in.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-list.png" alt="Список чатов на телефоне" width="260">
+  <img src="docs/screenshots/mobile-chat.png" alt="Переписка на телефоне в тёмной теме" width="260">
+</p>
+
+## Как запустить
+
+**Всё в Docker.** Нужен только Docker с Compose v2.
+
+```bash
+git clone https://github.com/undndnwnkk/go-vk-messenger.git
+cd go-vk-messenger
+docker compose up -d --build
+```
+
+Открой http://localhost:8088, зарегистрируйся, затем заведи второй аккаунт в приватном окне и начни между ними чат. API доступен на http://localhost:8080. Значения по умолчанию берутся из `backend/.env.example`; порты, учётные данные и мониторинг описаны в разделе [Запуск через Docker](#запуск-через-docker).
+
+**Разработка фронтенда** с hot reload против этого бэкенда (Node.js 22+):
+
+```bash
+cd frontend
+npm install
+cp .env.example .env.local
+npm run dev                      # http://localhost:5173
+```
+
+**Тесты:**
+
+| Что | Команда |
+| --- | --- |
+| Юнит-, интеграционные и race-тесты бэкенда | `make test`, `make test-race` (интеграционным нужен `TEST_DATABASE_URL`, см. [Quality gate](#quality-gate)) |
+| Lint, типы и юнит-тесты фронтенда | `cd frontend && npm run lint && npm run typecheck && npm test` |
+| End-to-end и доступность на настоящем стеке | `make e2e` (см. [End-to-end тесты](#end-to-end-тесты)) |
 
 ## Возможности
 
@@ -61,36 +102,76 @@ Protection and lifecycle:
 - slow WebSocket clients удаляются из Hub;
 - graceful shutdown закрывает WebSocket clients и PostgreSQL pool.
 
+Веб-клиент:
+
+- регистрация и вход, список чатов с превью, счётчиками непрочитанного и поиском;
+- личные и групповые чаты, ответы, правка, удаление, реакции, отметки о прочтении;
+- оптимистичная отправка со статусами «отправляется», «отправлено», «прочитано» и «не отправлено»; сообщения, написанные без сети, встают в очередь и уходят один раз после переподключения;
+- поиск по переписке с подсветкой совпадений, информация о группе с участниками, ролями, mute, добавлением, удалением и выходом;
+- светлая и тёмная темы, раскладки для телефона и десктопа, управление с клавиатуры, объявления для скринридеров, Lighthouse Accessibility 100;
+- видимое состояние с возможностью повтора для каждого неудачного запроса.
+
 ## Архитектура
 
-```text
-Client / Postman / WebSocket client
-      │
-      ├── HTTP REST
-      │
-      └── WebSocket
-            │
-            ▼
-      Go HTTP Server
-            │
-      Controllers / Handlers
-            │
-         Services
-            │
-       Repositories
-            │
-            ▼
-       PostgreSQL
-
-Realtime:
-Service / Notifier
-        │
-        ▼
-       Hub
-        │
-        ▼
-WebSocket Clients
+```mermaid
+flowchart LR
+  subgraph browser["Browser: React app"]
+    ui["Pages and components"]
+    cache["TanStack Query cache"]
+    outbox["Outbox"]
+    rt["RealtimeClient"]
+    ui --> cache
+    ui --> outbox
+    outbox --> rt
+    rt --> cache
+  end
+  subgraph stack["Docker Compose or Kubernetes"]
+    web["web: nginx, static bundle, same-origin proxy"]
+    app["app: Go HTTP + WebSocket, one or more replicas"]
+    pg[("PostgreSQL: source of truth")]
+    redis[("Redis: pub/sub fan-out, shared rate limit")]
+    migrate["migrate: goose, one-shot"]
+  end
+  cache -- "REST /api/v1" --> web
+  rt -- "WebSocket /api/v1/ws" --> web
+  web --> app
+  app --> pg
+  app <--> redis
+  migrate --> pg
 ```
+
+Браузер работает с одним origin: nginx раздаёт собранный бандл и проксирует `/api/` и WebSocket в Go-приложение, поэтому CORS не нужен, а адрес API не зашит в бандл ([ADR 0010](docs/adr/0010-frontend-container-and-same-origin-proxy.md)). Приложение stateless: любое число реплик работает с общими PostgreSQL и Redis.
+
+Отправка сообщения, в том числе когда соединение рвётся в неудачный момент:
+
+```mermaid
+sequenceDiagram
+  participant A as Alice's browser
+  participant S as app replica
+  participant DB as PostgreSQL
+  participant R as Redis
+  participant B as Bob's browser
+  A->>A: queue in outbox with client_message_id
+  A->>S: send_message
+  S->>DB: INSERT, unique per sender and client_message_id
+  S-->>A: message_ack
+  S->>R: publish message_created
+  R-->>S: every replica receives it
+  S-->>B: message_created
+  Note over A,S: Ack lost: reconnect and resend<br/>with the same id, the server<br/>returns the saved copy
+  Note over DB,B: Bob was offline: after reconnecting<br/>the client refetches chats<br/>and history over REST
+```
+
+Слои фронтенда:
+
+- `src/api`: типизированный клиент, сгенерированный из `backend/api/openapi.yaml`, описания запросов, мутации и функции, которые вливают серверные события в кэш.
+- `src/realtime`: `RealtimeClient` (сокет, backoff, heartbeat, ack) и `Outbox` (ожидающие, неудачные и повторно отправленные сообщения), оба на чистом TypeScript.
+- `src/pages` и `src/components`: экраны и UI на дизайн-токенах из `docs/design`.
+- Данные сервера живут только в кэше TanStack Query, неотправленные сообщения только в outbox, открытый чат в URL; см. [ADR 0014](docs/adr/0014-frontend-state-management.md).
+
+Решения записаны в [docs/adr](docs/adr/README.md).
+
+### Бэкенд
 
 Проект сделан как modular monolith. Это не microservices, потому что для MVP достаточно одного deployment unit, меньше operational complexity, а границы controller/service/repository уже есть внутри кода.
 
@@ -159,12 +240,20 @@ backend/                     Go module (go.mod, Dockerfile, .env)
   tests/infrastructure/      opt-in smoke test against two running replicas
   scripts/                   rate limit burst script
 frontend/                    React + TypeScript web client (Vite, Tailwind, TanStack Query)
-  src/api/                   typed client generated from backend/api/openapi.yaml
+  src/api/                   generated client, queries, mutations, cache helpers
   src/auth/                  AuthProvider, token storage, route guards
+  src/realtime/              WebSocket client, outbox, server event handling
   src/pages/                 /login, /register, /chats, /chats/:id
+  src/components/            shared UI: buttons, dialogs, state panels
+  e2e/                       Playwright end-to-end and accessibility tests
+  nginx/                     nginx config template for the web image
+  Dockerfile                 build with Node, serve with unprivileged nginx
 deploy/                      Kubernetes manifests and monitoring provisioning
-docker-compose.yml           local stack; builds images from ./backend
-.github/workflows/           CI workflow
+docs/adr/                    architecture decision records
+docs/design/                 design handoff and tokens
+docs/screenshots/            images used in this README
+docker-compose.yml           local stack: db, redis, migrate, app, web
+.github/workflows/           backend, frontend and containers workflows
 ```
 
 Go-команды (`go run`, `go test`, goose) выполняются из `backend/`. Цели `make` запускаются из корня репозитория.
