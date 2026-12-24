@@ -621,6 +621,9 @@ paths:
         Origin: same-host handshakes are always accepted; cross-origin ones only
         from `CORS_ALLOWED_ORIGINS`.
 
+        Lifetime: the server closes the connection with code 1008 when the JWT
+        expires. Reconnect with a new token.
+
         Client → server frames: `WsClientEvent`. Server → client frames:
         `WsServerEvent`. There is no offline queue; after reconnect, reload
         history and the chat list to reconcile.

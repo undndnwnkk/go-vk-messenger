@@ -50,3 +50,10 @@ nginx container on the page's own origin, so the handshake is same-origin and th
 access log format does not include `Sec-WebSocket-Protocol`, so the token does
 not reach the proxy logs. The token is read again on every reconnect (ADR 0007),
 which picks up a new one after the user signs in again.
+
+## Update (2026-12-24)
+
+The token was checked only during the handshake, so an open connection kept
+sending and receiving messages after the JWT had expired. The server now closes
+the connection with 1008 and the reason `token expired` at the token's `exp`. A new
+connection needs a valid token, as before.

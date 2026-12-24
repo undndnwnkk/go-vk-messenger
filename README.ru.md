@@ -1027,7 +1027,7 @@ const ws = new WebSocket("ws://localhost:8080/api/v1/ws", ["messenger.v1", "bear
 Authorization: Bearer <JWT>
 ```
 
-Если заголовок есть, используется он; невалидный заголовок отклоняется без fallback на subprotocol. `bearer.<JWT>` без `messenger.v1` возвращает 400. Cross-origin handshake принимается только с origins из `CORS_ALLOWED_ORIGINS` (иначе 403); same-host handshake принимается всегда. См. [ADR 0002](docs/adr/0002-websocket-auth-via-subprotocol.md).
+Если заголовок есть, используется он; невалидный заголовок отклоняется без fallback на subprotocol. `bearer.<JWT>` без `messenger.v1` возвращает 400. Cross-origin handshake принимается только с origins из `CORS_ALLOWED_ORIGINS` (иначе 403); same-host handshake принимается всегда. Соединение живёт не дольше токена: когда JWT истекает, сервер закрывает его с кодом 1008. См. [ADR 0002](docs/adr/0002-websocket-auth-via-subprotocol.md).
 
 Local URL:
 

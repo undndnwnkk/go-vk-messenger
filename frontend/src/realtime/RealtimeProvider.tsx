@@ -29,7 +29,7 @@ function subscribeNothing(): () => void {
 }
 
 export function RealtimeProvider({ children, overrides }: RealtimeProviderProps) {
-  const { token } = useAuth();
+  const { token, checkSession } = useAuth();
   const queryClient = useQueryClient();
 
   const runtime = useMemo(() => {
@@ -67,6 +67,7 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
         outbox.flush();
         void reloadChats(queryClient);
       }),
+      client.onRefused(checkSession),
     ];
     const reconnect = () => {
       client.reconnectNow();
@@ -87,7 +88,7 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
       client.stop();
       outbox.clear();
     };
-  }, [runtime, queryClient]);
+  }, [runtime, queryClient, checkSession]);
 
   const subscribeStatus = useCallback(
     (onChange: () => void) => runtime?.client.onStatus(onChange) ?? subscribeNothing(),

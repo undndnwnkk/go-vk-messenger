@@ -102,6 +102,24 @@ test("connects with the app subprotocol and the bearer token", () => {
   expect(client.getStatus()).toBe("open");
 });
 
+test("reports a refused handshake but not a dropped connection", () => {
+  const { client, last } = setup();
+  const refused = vi.fn();
+  client.onRefused(refused);
+  client.start();
+  client.dropConnection();
+  vi.advanceTimersByTime(1000);
+  expect(refused).not.toHaveBeenCalled();
+
+  last().serverClose();
+  expect(refused).toHaveBeenCalledTimes(1);
+
+  vi.advanceTimersByTime(2000);
+  last().open();
+  last().serverClose();
+  expect(refused).toHaveBeenCalledTimes(1);
+});
+
 test("reconnects with exponential backoff and jitter, capped at the maximum", () => {
   const random = vi.fn().mockReturnValue(0);
   const { client, sockets, last } = setup({ random });

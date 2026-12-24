@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { api, subscribeUnauthorized, unwrap } from "../api/client";
-import { meQuery } from "../api/queries";
+import { meQuery, queryKeys } from "../api/queries";
 import type { Credentials, TokenResponse } from "../api/types";
 import { AuthContext, type AuthContextValue } from "./authContext";
 import { clearToken, readToken, writeToken } from "./tokenStore";
@@ -18,6 +18,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => subscribeUnauthorized(logout), [logout]);
+
+  const checkSession = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.me }, { cancelRefetch: false });
+  }, [queryClient]);
 
   const startSession = useCallback(
     (response: TokenResponse, remember: boolean) => {
@@ -54,8 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      checkSession,
     }),
-    [token, user, login, register, logout],
+    [token, user, login, register, logout, checkSession],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

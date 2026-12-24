@@ -1060,7 +1060,7 @@ Other clients (Postman, CLI, tests) can keep using the header:
 Authorization: Bearer <JWT>
 ```
 
-If the header is present it wins, and an invalid header is rejected without falling back to the subprotocol. `bearer.<JWT>` without `messenger.v1` returns 400. Cross-origin handshakes are accepted only from `CORS_ALLOWED_ORIGINS` (403 otherwise); same-host handshakes are always accepted. See [ADR 0002](docs/adr/0002-websocket-auth-via-subprotocol.md).
+If the header is present it wins, and an invalid header is rejected without falling back to the subprotocol. `bearer.<JWT>` without `messenger.v1` returns 400. Cross-origin handshakes are accepted only from `CORS_ALLOWED_ORIGINS` (403 otherwise); same-host handshakes are always accepted. The connection lives no longer than the token: when the JWT expires, the server closes it with code 1008. See [ADR 0002](docs/adr/0002-websocket-auth-via-subprotocol.md).
 
 Local URL:
 

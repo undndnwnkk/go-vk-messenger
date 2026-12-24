@@ -129,6 +129,7 @@ export class RealtimeClient {
   private readonly eventListeners = new Set<(event: WsServerEvent) => void>();
   private readonly statusListeners = new Set<(status: ConnectionStatus) => void>();
   private readonly openListeners = new Set<(info: OpenInfo) => void>();
+  private readonly refusedListeners = new Set<() => void>();
 
   constructor(options: RealtimeClientOptions) {
     this.url = options.url;
@@ -194,6 +195,11 @@ export class RealtimeClient {
     return () => this.openListeners.delete(listener);
   }
 
+  onRefused(listener: () => void): () => void {
+    this.refusedListeners.add(listener);
+    return () => this.refusedListeners.delete(listener);
+  }
+
   sendMessage(input: SendMessageInput): Promise<Message> {
     if (this.status !== "open" || this.socket === null) {
       return Promise.reject(connectionError(NOT_CONNECTED, "Not connected"));
@@ -214,9 +220,11 @@ export class RealtimeClient {
     }
     this.setStatus(this.hasConnected || this.attempt > 0 ? "reconnecting" : "connecting");
     let socket: Socket | null = null;
+    let opened = false;
     const handlers: SocketHandlers = {
       onOpen: () => {
         if (socket !== null && socket === this.socket) {
+          opened = true;
           this.handleOpen();
         }
       },
@@ -228,6 +236,9 @@ export class RealtimeClient {
       onClose: () => {
         if (socket !== null && socket === this.socket) {
           this.handleClose();
+          if (!opened) {
+            this.notifyRefused();
+          }
         }
       },
     };
@@ -290,6 +301,12 @@ export class RealtimeClient {
       return;
     }
     this.scheduleReconnect();
+  }
+
+  private notifyRefused(): void {
+    for (const listener of this.refusedListeners) {
+      listener();
+    }
   }
 
   private scheduleReconnect(): void {
