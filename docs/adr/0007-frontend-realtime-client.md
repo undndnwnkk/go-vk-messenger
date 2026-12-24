@@ -48,3 +48,11 @@ design asks for optimistic `sending` / `sent` / `failed` states and a
   reconnect.
 - A replayed send triggers a second `message_created` for the same ID; the cache
   merges messages by ID, so nothing is duplicated.
+
+## Update (2026-12-24)
+
+Browsers hide the HTTP status of a failed WebSocket handshake, so an expired token
+looked like a network problem and the client showed "Reconnecting…" forever. When a
+socket closes before it ever opened, `AuthProvider` now refetches `/me`. A 401
+signs the user out (ADR 0005); any other result leaves the backoff running. A new
+refused attempt does not cancel a `/me` request that is still running.
