@@ -10,7 +10,10 @@ import (
 
 type contextKey string
 
-const userIDKey contextKey = "userID"
+const (
+	userIDKey      contextKey = "userID"
+	tokenExpiryKey contextKey = "tokenExpiry"
+)
 
 const (
 	WebSocketSubprotocol    = "messenger.v1"
@@ -57,6 +60,9 @@ func jwtMiddleware(jwtService *service.JWTService, allowSubprotocol bool) func(h
 			}
 
 			ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
+			if claims.ExpiresAt != nil {
+				ctx = context.WithValue(ctx, tokenExpiryKey, claims.ExpiresAt.Time)
+			}
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

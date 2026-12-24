@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/undndnwnkk/go-vk-messenger/internal/model"
@@ -38,6 +39,13 @@ func (h *Handler) webSocketHandler(w http.ResponseWriter, r *http.Request) {
 	client := realtime.NewClient(userID, conn)
 	h.hub.Register(client)
 	defer h.hub.Unregister(client)
+
+	if expiresAt, ok := r.Context().Value(tokenExpiryKey).(time.Time); ok {
+		expiry := time.AfterFunc(time.Until(expiresAt), func() {
+			client.Close(websocket.StatusPolicyViolation, "token expired")
+		})
+		defer expiry.Stop()
+	}
 
 	g.Go(func() error {
 		defer cancel()
