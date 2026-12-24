@@ -16,6 +16,7 @@ E2E_PROJECT ?= plover-e2e
 E2E_WEB_PORT ?= 18088
 E2E_HTTP_PORT ?= 18080
 E2E_DB_PORT ?= 15432
+E2E_BUILD ?= --build
 E2E_COMPOSE = WEB_PORT=$(E2E_WEB_PORT) HTTP_PORT=$(E2E_HTTP_PORT) DB_PORT=$(E2E_DB_PORT) docker compose -p $(E2E_PROJECT)
 E2E_RUN = cd frontend && E2E_BASE_URL=http://localhost:$(E2E_WEB_PORT) npx playwright test $(E2E_ARGS)
 
@@ -71,14 +72,14 @@ docker-ps:
 	$(COMPOSE) ps
 
 e2e:
-	$(E2E_COMPOSE) up -d --build --wait --wait-timeout 300 || { $(E2E_COMPOSE) logs; $(E2E_COMPOSE) down -v --remove-orphans; exit 1; }
+	$(E2E_COMPOSE) up -d $(E2E_BUILD) --wait --wait-timeout 300 || { $(E2E_COMPOSE) logs; $(E2E_COMPOSE) down -v --remove-orphans; exit 1; }
 	status=0; ($(E2E_RUN)) || status=$$?; \
 	if [ $$status -ne 0 ]; then $(E2E_COMPOSE) logs app web; fi; \
 	$(E2E_COMPOSE) down -v --remove-orphans; \
 	exit $$status
 
 e2e-up:
-	$(E2E_COMPOSE) up -d --build --wait --wait-timeout 300
+	$(E2E_COMPOSE) up -d $(E2E_BUILD) --wait --wait-timeout 300
 
 e2e-run:
 	$(E2E_RUN)
