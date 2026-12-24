@@ -90,9 +90,12 @@ func (h *Hub) SendToUsers(userIDs []string, data []byte) {
 }
 
 func (h *Hub) Shutdown() {
-	clients := h.allClients()
-	for _, client := range clients {
-		client.Close(websocket.StatusNormalClosure, "server shutdown")
+	h.closeAll(websocket.StatusNormalClosure, "server shutdown")
+}
+
+func (h *Hub) closeAll(status websocket.StatusCode, reason string) {
+	for _, client := range h.allClients() {
+		client.Close(status, reason)
 	}
 }
 

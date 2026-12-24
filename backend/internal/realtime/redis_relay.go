@@ -5,9 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"log"
 	"sync"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -53,23 +55,35 @@ func (r *RedisRelay) publish(users []string, data []byte) error {
 
 func (r *RedisRelay) receive() {
 	defer close(r.done)
-	ch := r.pubsub.Channel()
+	ch := r.pubsub.ChannelWithSubscriptions()
 	for {
 		select {
 		case <-r.stop:
 			return
-		case msg, ok := <-ch:
+		case received, ok := <-ch:
 			if !ok {
 				return
 			}
-			var event relayEvent
-			if json.Unmarshal([]byte(msg.Payload), &event) != nil || event.Origin == r.origin || len(event.Data) == 0 {
-				continue
-			}
-			for _, user := range event.Users {
-				r.hub.sendLocal(user, event.Data)
+			switch msg := received.(type) {
+			case *redis.Subscription:
+				if msg.Kind == "subscribe" {
+					log.Print("redis subscription restored; closing local websockets so that clients reload history")
+					r.hub.closeAll(websocket.StatusServiceRestart, "events may be lost")
+				}
+			case *redis.Message:
+				r.deliver(msg.Payload)
 			}
 		}
+	}
+}
+
+func (r *RedisRelay) deliver(payload string) {
+	var event relayEvent
+	if json.Unmarshal([]byte(payload), &event) != nil || event.Origin == r.origin || len(event.Data) == 0 {
+		return
+	}
+	for _, user := range event.Users {
+		r.hub.sendLocal(user, event.Data)
 	}
 }
 

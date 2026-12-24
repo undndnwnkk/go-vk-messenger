@@ -217,7 +217,7 @@ docker compose --env-file backend/.env --profile monitoring up -d --build
 
 Open Grafana at http://localhost:3000 (admin / GRAFANA_ADMIN_PASSWORD from backend/.env; demo default messenger-demo), and Prometheus at http://localhost:9091. Monitoring ports bind to localhost. Redis is not published to the host.
 
-Configuration: REDIS_URL (empty locally or redis://redis:6379/0 in Compose), REDIS_PREFIX (messenger), METRICS_ADDR (127.0.0.1:9090 locally; :9090 inside containers). All app replicas need the same database, Redis prefix and JWT secret. Redis failure makes readiness and message sends return 503; REST history remains the recovery mechanism for missed Pub/Sub events.
+Configuration: REDIS_URL (empty locally or redis://redis:6379/0 in Compose), REDIS_PREFIX (messenger), METRICS_ADDR (127.0.0.1:9090 locally; :9090 inside containers). All app replicas need the same database, Redis prefix and JWT secret. Redis failure makes readiness and message sends return 503; REST history remains the recovery mechanism for missed Pub/Sub events: a replica that lost and restored its subscription closes its WebSockets with code 1012, so clients reconnect and reload.
 
 See the [infrastructure runbook](docs/infrastructure.md) (Russian) for kind deployment, migration ordering, probes, dashboard metrics, two-replica smoke tests and the sequential PR workflow. This is a local demo topology: one PostgreSQL/Redis replica, and ephemeral monitoring storage in Kubernetes.
 
