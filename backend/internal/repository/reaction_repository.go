@@ -15,6 +15,13 @@ func (r *MessageRepository) SetReaction(ctx context.Context, chatID, userID stri
 		return nil, false, fmt.Errorf("begin reaction: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	var member int
+	if err := tx.QueryRow(ctx, lockMemberQuery, chatID, userID).Scan(&member); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, false, ErrMemberNotFound
+		}
+		return nil, false, fmt.Errorf("lock reaction member: %w", err)
+	}
 	var deleted bool
 	err = tx.QueryRow(ctx, "SELECT deleted_at IS NOT NULL FROM messages WHERE chat_id = $1 AND id = $2 FOR UPDATE", chatID, messageID).Scan(&deleted)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && deleted) {

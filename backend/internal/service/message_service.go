@@ -70,6 +70,9 @@ func (s *MessageService) Send(ctx context.Context, senderID, chatID string, req 
 	if req.ReplyToMessageID != nil && *req.ReplyToMessageID <= 0 {
 		return nil, ErrInvalidMessageID
 	}
+	if err := normalizeChatIDs(&senderID, &chatID); err != nil {
+		return nil, err
+	}
 	if req.ClientMessageID != nil {
 		if !validClientMessageID(*req.ClientMessageID) {
 			return nil, ErrInvalidClientMessageID
@@ -115,6 +118,9 @@ func (s *MessageService) sentWithClientID(ctx context.Context, senderID, chatID,
 	}
 	if existing.ChatID != chatID {
 		return nil, ErrClientMessageIDConflict
+	}
+	if _, err := s.chatService.GetChatByID(ctx, senderID, chatID); err != nil {
+		return nil, fmt.Errorf("check message chat access: %w", err)
 	}
 	return existing, nil
 }
@@ -237,6 +243,9 @@ func (s *MessageService) requireMessageAuthor(ctx context.Context, userID, chatI
 func messageRepoError(err error) error {
 	if errors.Is(err, repository.ErrMessageNotFound) {
 		return ErrMessageNotFound
+	}
+	if errors.Is(err, repository.ErrMemberNotFound) {
+		return ErrChatNotFound
 	}
 	return err
 }

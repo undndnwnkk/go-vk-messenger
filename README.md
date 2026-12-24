@@ -1108,7 +1108,7 @@ Client:
 
 The sender is always taken from JWT. `sender_id` from the payload is ignored.
 
-`client_message_id` is optional (1 to 64 letters, digits, `-` or `_`) and is echoed in `message_ack` and in the `error` for that send. It is an idempotency key: sending the same ID again returns the message saved the first time instead of a copy and does not count against the rate limit, so a client can safely resend after losing the connection before the ack. Reusing an ID in another chat returns `client_message_id_conflict`. `POST /chats/{chatID}/messages` accepts the same field.
+`client_message_id` is optional (1 to 64 letters, digits, `-` or `_`) and is echoed in `message_ack` and in the `error` for that send. It is an idempotency key: sending the same ID again returns the message saved the first time instead of a copy and does not count against the rate limit, so a client can safely resend after losing the connection before the ack. Reusing an ID in another chat returns `client_message_id_conflict`. A sender who is no longer a member gets `chat_not_found` even for a saved ID. `POST /chats/{chatID}/messages` accepts the same field.
 
 ### message_ack
 

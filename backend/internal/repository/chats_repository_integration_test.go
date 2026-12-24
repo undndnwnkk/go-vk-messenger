@@ -344,7 +344,7 @@ func TestChatRepositoryPostgres(t *testing.T) {
 	})
 	t.Run("MarkReadConcurrentMovesOnlyForward", func(t *testing.T) {
 		messages := NewMessageRepository(pool)
-		concurrentChat, err := repo.CreateGroup(ctx, users[0], "Concurrent read", nil)
+		concurrentChat, err := repo.CreateGroup(ctx, users[0], "Concurrent read", users[1:2])
 		if err != nil {
 			t.Fatal(err)
 		}
