@@ -229,8 +229,12 @@ Startup validation:
 ```bash
 git clone <repository-url>
 cd go-vk-messenger
-cp backend/.env.example backend/.env
-docker compose --env-file backend/.env up -d --build
+docker compose up -d --build
+```
+
+Веб-приложение откроется на http://localhost:8088, API — на http://localhost:8080. Без `backend/.env` используются значения из `backend/.env.example`. Чтобы их поменять, выполни `cp backend/.env.example backend/.env`, отредактируй файл и запускай `docker compose --env-file backend/.env up -d --build` (или `make docker-up`, который подхватывает файл сам).
+
+```bash
 curl http://localhost:8080/health
 ```
 
@@ -250,7 +254,7 @@ make docker-logs
 make docker-down
 ```
 
-Docker Compose запускает `db`, `redis`, одноразовый `migrate` и `app`. Приложение ждёт готовности PostgreSQL/Redis и успешных миграций. Профиль `monitoring` добавляет Prometheus и Grafana. Нужен только Docker; локальные Go и make не требуются.
+Docker Compose запускает `db`, `redis`, одноразовый `migrate`, `app` и `web`. Приложение ждёт готовности PostgreSQL/Redis и успешных миграций; `web` ждёт `/ready` приложения. `web` — production-сборка фронтенда, которую раздаёт nginx от непривилегированного пользователя. Он проксирует `/api/` и WebSocket `/api/v1/ws` в `app`, поэтому браузер работает с одним origin и CORS не нужен (см. [ADR 0010](docs/adr/0010-frontend-container-and-same-origin-proxy.md)). Порты на хосте настраиваются: `HTTP_PORT` (API, по умолчанию 8080), `WEB_PORT` (веб, 8088) и `DB_PORT` (PostgreSQL, 5432). Фиксированных имён у контейнеров нет, поэтому рядом можно поднять второй стек через `docker compose -p <name> up`. Профиль `monitoring` добавляет Prometheus и Grafana. Нужен только Docker; локальные Go и make не требуются.
 
 Если поменял database credentials, `migrate` service получает те же значения через compose variable substitution. Для уже запущенного окружения миграции можно повторно запустить явно:
 

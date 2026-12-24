@@ -1,0 +1,16 @@
+*
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/public
+!frontend/src
+!frontend/tsconfig.json
+!frontend/tsconfig.app.json
+!frontend/tsconfig.node.json
+!frontend/vite.config.ts
+!frontend/nginx
+!backend/api/openapi.yaml
+!docs/design/handoff/tokens.css
+frontend/src/api/schema.gen.ts
+**/*.test.ts
+**/*.test.tsx
