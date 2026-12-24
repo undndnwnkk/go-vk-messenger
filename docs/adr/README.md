@@ -19,3 +19,7 @@ was decided and what it costs. Newer records can review or extend older ones.
 | [0012](0012-ci-pipeline.md) | CI pipeline: path-scoped workflows, image scanning and GHCR |
 | [0013](0013-accessibility-and-error-states.md) | Accessibility checks and error states |
 | [0014](0014-frontend-state-management.md) | Frontend state management |
+| [0015](0015-broadcasts-outlive-the-request.md) | Broadcasts outlive the request that caused them |
+| [0016](0016-resync-after-a-lost-redis-subscription.md) | Close local WebSockets after a lost Redis subscription |
+| [0017](0017-websocket-timeouts.md) | WebSocket pings and event timeouts |
+| [0018](0018-events-that-race-with-rest-loads.md) | Replay events that race with REST loads |
