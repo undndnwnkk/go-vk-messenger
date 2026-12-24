@@ -17,6 +17,7 @@ import { useAuth } from "../../auth/useAuth";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorState } from "../../components/ErrorState";
 import { Icon } from "../../components/Icon";
+import { RefreshNotice } from "../../components/RefreshNotice";
 import { StatePanel } from "../../components/StatePanel";
 import { useDocumentVisible } from "../../lib/useDocumentVisible";
 import { useOutboxEntries, useRealtime } from "../../realtime/useRealtime";
@@ -265,23 +266,23 @@ function ChatPage({ id }: { id: string }) {
     }
   };
 
-  if (chat.isError) {
-    if (isMissingChat(chat.error)) {
-      return (
-        <StatePanel
-          visual={null}
-          title="Chat not found"
-          description="This chat doesn't exist or you're not a member."
+  if (chat.isError && isMissingChat(chat.error)) {
+    return (
+      <StatePanel
+        visual={null}
+        title="Chat not found"
+        description="This chat doesn't exist or you're not a member."
+      >
+        <Link
+          to="/chats"
+          className="inline-flex h-touch items-center justify-center rounded-md border border-border-input bg-surface font-semibold text-text no-underline"
         >
-          <Link
-            to="/chats"
-            className="inline-flex h-touch items-center justify-center rounded-md border border-border-input bg-surface font-semibold text-text no-underline"
-          >
-            Back to chats
-          </Link>
-        </StatePanel>
-      );
-    }
+          Back to chats
+        </Link>
+      </StatePanel>
+    );
+  }
+  if (chat.isLoadingError) {
     return (
       <ErrorState
         title="Chat didn't load"
@@ -296,7 +297,7 @@ function ChatPage({ id }: { id: string }) {
   let body;
   if (messages.isPending) {
     body = <MessageSkeleton />;
-  } else if (messages.isError) {
+  } else if (messages.isLoadingError) {
     body = (
       <ErrorState
         title="Messages didn't load"
@@ -373,6 +374,15 @@ function ChatPage({ id }: { id: string }) {
             message={`Couldn't update notifications. ${errorMessage(setMute.error)}`}
             onDismiss={() => {
               setMute.reset();
+            }}
+          />
+        )}
+        {(chat.isRefetchError || messages.isRefetchError) && (
+          <RefreshNotice
+            message="Couldn't refresh this chat."
+            onRetry={() => {
+              void chat.refetch();
+              void messages.refetch();
             }}
           />
         )}
