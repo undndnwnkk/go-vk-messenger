@@ -166,6 +166,9 @@ func (s *MessageService) Search(ctx context.Context, userID, chatID, query strin
 	if query == "" {
 		return nil, ErrEmptySearchQuery
 	}
+	if !storableText(query) {
+		return nil, ErrInvalidText
+	}
 
 	if _, err := s.chatService.GetChatByID(ctx, userID, chatID); err != nil {
 		return nil, fmt.Errorf("check message chat access: %w", err)
@@ -185,6 +188,9 @@ func validateMessageContent(content string) error {
 	}
 	if utf8.RuneCountInString(content) > 4000 {
 		return ErrMessageTooLong
+	}
+	if !storableText(content) {
+		return ErrInvalidText
 	}
 	return nil
 }
@@ -244,6 +250,7 @@ func messageRepoError(err error) error {
 var (
 	ErrNotMessageAuthor        = errors.New("only the message author can edit or delete it")
 	ErrEmptyMessage            = errors.New("message cannot be empty")
+	ErrInvalidText             = errors.New("text contains characters that cannot be stored")
 	ErrMessageTooLong          = errors.New("message is too long")
 	ErrInvalidLimit            = errors.New("invalid limit")
 	ErrInvalidCursor           = errors.New("invalid cursor")

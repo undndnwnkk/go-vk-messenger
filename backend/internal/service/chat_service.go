@@ -113,7 +113,7 @@ func (s *ChatService) CreateGroupChat(ctx context.Context, creatorID string, req
 		return nil, err
 	}
 	req.Title = strings.TrimSpace(req.Title)
-	if !utf8.ValidString(req.Title) || utf8.RuneCountInString(req.Title) < 1 || utf8.RuneCountInString(req.Title) > 100 {
+	if !storableText(req.Title) || utf8.RuneCountInString(req.Title) < 1 || utf8.RuneCountInString(req.Title) > 100 {
 		return nil, ErrInvalidTitle
 	}
 	memberIDs := make([]string, 0, len(req.UserIDs))

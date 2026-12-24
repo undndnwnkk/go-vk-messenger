@@ -68,7 +68,11 @@ func (s *UserService) Register(ctx context.Context, req model.CreateUserRequest)
 }
 
 func (s *UserService) Login(ctx context.Context, req model.CreateUserRequest) (string, error) {
-	user, err := s.repo.GetByUsername(ctx, normalizeUsername(req.Username))
+	username := normalizeUsername(req.Username)
+	if !storableText(username) {
+		return "", ErrInvalidCredentials
+	}
+	user, err := s.repo.GetByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
 			return "", ErrInvalidCredentials
@@ -110,6 +114,9 @@ func (s *UserService) GetUserByID(ctx context.Context, id string) (*model.User, 
 func (s *UserService) SearchUsers(ctx context.Context, currentUserID, query string, limit int) ([]model.UserSummary, error) {
 	if limit < 1 {
 		return nil, ErrInvalidLimit
+	}
+	if !storableText(query) {
+		return nil, ErrInvalidText
 	}
 	limit = min(limit, maxUserSearchLimit)
 

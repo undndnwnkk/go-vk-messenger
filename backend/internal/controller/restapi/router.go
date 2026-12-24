@@ -148,6 +148,8 @@ func publicError(err error) (int, string, string) {
 		return http.StatusBadRequest, "invalid_reaction", service.ErrInvalidReaction.Error()
 	case errors.Is(err, service.ErrEmptyMessage):
 		return http.StatusBadRequest, "empty_message", service.ErrEmptyMessage.Error()
+	case errors.Is(err, service.ErrInvalidText):
+		return http.StatusBadRequest, "invalid_text", service.ErrInvalidText.Error()
 	case errors.Is(err, service.ErrMessageTooLong):
 		return http.StatusBadRequest, "message_too_long", service.ErrMessageTooLong.Error()
 	case errors.Is(err, service.ErrInvalidLimit):

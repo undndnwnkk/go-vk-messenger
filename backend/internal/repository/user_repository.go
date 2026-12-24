@@ -106,8 +106,11 @@ func (r *UserRepository) listSummaries(ctx context.Context, query string, args .
 }
 
 func likePrefix(value string) string {
-	escaped := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
-	return escaped + "%"
+	return escapeLike(value) + "%"
+}
+
+func escapeLike(value string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
 }
 
 func mapPostgresError(err error) error {
