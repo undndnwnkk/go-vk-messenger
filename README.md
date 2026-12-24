@@ -302,6 +302,8 @@ Scripts: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run 
 
 In a chat: right-click, long-press or press Enter on a message for reply, reactions, edit and delete; ArrowUp in an empty composer edits your last message; the search and group buttons in the chat header open in-chat search and group info (members, mute, add, remove, leave).
 
+Every request has a failure state: a first load that fails shows the reason and a retry button; a failed background refresh keeps what is on screen and shows a "Couldn't refresh" bar with Retry; a failed older-history page offers to try again inside the feed; failed actions (send, edit, delete, react, mute, members) report in place; an unexpected crash shows a recovery page, and a crash inside one chat keeps the chat list usable. Lighthouse accessibility scores 100 on every screen (sign in, sign up, chat list, direct and group chats, not found; desktop and mobile), and axe checks run in the end-to-end suite. See [ADR 0013](docs/adr/0013-accessibility-and-error-states.md).
+
 ## Migrations
 
 Migrations live in [backend/migrations](backend/migrations). Expected order:
@@ -354,7 +356,7 @@ Reactions and mute require `20261007000300_add_message_reactions.sql` and `20261
 
 ## End-to-end tests
 
-Playwright drives the production build in Chromium against the real backend in Docker Compose: two users sign up and open a direct chat, a message from one browser appears in the other in real time, an edit and a reaction are visible to both, and messages written while either side is offline are delivered exactly once after reconnecting.
+Playwright drives the production build in Chromium against the real backend in Docker Compose: two users sign up and open a direct chat, a message from one browser appears in the other in real time, an edit and a reaction are visible to both, and messages written while either side is offline are delivered exactly once after reconnecting. An accessibility suite runs axe (WCAG 2.2 A/AA and best practices) on every screen, dialog and menu in light and dark themes, on a phone viewport and on the error states.
 
 ```bash
 cd frontend && npm install && npx playwright install chromium && cd ..

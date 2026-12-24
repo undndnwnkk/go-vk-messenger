@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { KeyboardEvent } from "react";
 
+import { errorMessage } from "../../api/errors";
 import { chatsQuery } from "../../api/queries";
 import { useAuth } from "../../auth/useAuth";
 import { Button } from "../../components/Button";
 import { ErrorState } from "../../components/ErrorState";
 import { Icon } from "../../components/Icon";
+import { RefreshNotice } from "../../components/RefreshNotice";
 import { StatePanel } from "../../components/StatePanel";
 import { chatTitle } from "../../lib/chat";
 import { ChatRow } from "./ChatRow";
@@ -75,11 +77,11 @@ export function ChatList({ filter, onNewChat }: ChatListProps) {
   let content;
   if (query.isPending) {
     content = <SkeletonRows />;
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
     content = (
       <ErrorState
         title="Couldn't load chats"
-        description="Something went wrong on our side. Check your connection and try again."
+        description={errorMessage(query.error)}
         error={query.error}
         onRetry={() => void query.refetch()}
       />
@@ -136,6 +138,9 @@ export function ChatList({ filter, onNewChat }: ChatListProps) {
       aria-busy={query.isPending}
       className="flex min-h-0 flex-1 [scrollbar-width:thin] flex-col overflow-y-auto"
     >
+      {query.isRefetchError && (
+        <RefreshNotice message="Couldn't refresh chats." onRetry={() => void query.refetch()} />
+      )}
       {content}
     </nav>
   );
