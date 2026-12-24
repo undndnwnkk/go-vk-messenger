@@ -217,7 +217,7 @@ docker compose --env-file backend/.env --profile monitoring up -d --build
 
 Grafana: http://localhost:3000 (admin / GRAFANA_ADMIN_PASSWORD из backend/.env, демо-пароль messenger-demo). Prometheus: http://localhost:9091. Порты мониторинга привязаны к localhost, Redis не публикует порт на хост.
 
-Настройки: REDIS_URL (пустой локально, redis://redis:6379/0 в Compose), REDIS_PREFIX (messenger), METRICS_ADDR (127.0.0.1:9090 локально; :9090 в контейнерах). Всем репликам нужны одинаковые БД, префикс Redis и JWT secret. При отказе Redis readiness и отправка сообщений возвращают 503; пропущенные Pub/Sub события восстанавливаются через REST.
+Настройки: REDIS_URL (пустой локально, redis://redis:6379/0 в Compose), REDIS_PREFIX (messenger), METRICS_ADDR (127.0.0.1:9090 локально; :9090 в контейнерах). Всем репликам нужны одинаковые БД, префикс Redis и JWT secret. При отказе Redis readiness и отправка сообщений возвращают 503; пропущенные Pub/Sub события восстанавливаются через REST: реплика, которая потеряла и восстановила подписку, закрывает свои WebSocket с кодом 1012, чтобы клиенты переподключились и перечитали данные.
 
 [Подробная инструкция](docs/infrastructure.md): запуск в kind, порядок миграций, probes, метрики, smoke test двух реплик и порядок двух PR. Это учебный локальный стенд: PostgreSQL/Redis в одном экземпляре, хранилище мониторинга в Kubernetes временное.
 
