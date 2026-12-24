@@ -20,11 +20,13 @@ type Handler struct {
 	jwtService       *service.JWTService
 	health           HealthChecker
 	wsOriginPatterns []string
+	wsTimeouts       webSocketTimeouts
 }
 
 type Options struct {
 	Middleware       []func(http.Handler) http.Handler
 	WebSocketOrigins []string
+	webSocket        webSocketTimeouts
 }
 
 type HealthChecker interface {
@@ -40,6 +42,7 @@ func NewHandlerWithOptions(user service.UserService, jwtService *service.JWTServ
 		user: user, jwtService: jwtService, health: health, chat: chat, message: message, hub: hub,
 		notifier:         NewMessageNotifier(chat, hub),
 		wsOriginPatterns: webSocketOriginPatterns(opts.WebSocketOrigins),
+		wsTimeouts:       opts.webSocket.withDefaults(),
 	}
 	r := chi.NewRouter()
 	r.Use(opts.Middleware...)

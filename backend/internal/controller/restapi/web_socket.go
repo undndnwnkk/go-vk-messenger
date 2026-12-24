@@ -15,6 +15,25 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+type webSocketTimeouts struct {
+	pingInterval time.Duration
+	ping         time.Duration
+	event        time.Duration
+}
+
+func (t webSocketTimeouts) withDefaults() webSocketTimeouts {
+	if t.pingInterval == 0 {
+		t.pingInterval = 30 * time.Second
+	}
+	if t.ping == 0 {
+		t.ping = 15 * time.Second
+	}
+	if t.event == 0 {
+		t.event = 10 * time.Second
+	}
+	return t
+}
+
 func (h *Handler) webSocketHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := GetUserIDFromContext(r.Context())
 	if !ok {
@@ -63,9 +82,12 @@ func (h *Handler) webSocketHandler(w http.ResponseWriter, r *http.Request) {
 	g.Go(func() error {
 		return client.WriteLoop(ctx)
 	})
+	g.Go(func() error {
+		return client.PingLoop(ctx, h.wsTimeouts.pingInterval, h.wsTimeouts.ping)
+	})
 
 	if err := g.Wait(); err != nil && !isExpectedWebSocketClose(err) {
-		log.Printf("read loop or write loop ended with error: %v", err)
+		log.Printf("websocket connection ended with error: %v", err)
 	}
 }
 
@@ -97,13 +119,18 @@ func (h *Handler) handleWebSocketSendMessage(ctx context.Context, client *realti
 		clientMessageID = *payload.ClientMessageID
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, h.wsTimeouts.event)
+	defer cancel()
 	msg, err := h.message.Send(ctx, userID, payload.ChatID, model.CreateMessageRequest{
 		Content:          payload.Content,
 		ReplyToMessageID: payload.ReplyToMessageID,
 		ClientMessageID:  payload.ClientMessageID,
 	})
 	if err != nil {
-		_, code, message := publicError(err)
+		status, code, message := publicError(err)
+		if status == http.StatusInternalServerError {
+			log.Printf("websocket send failed: %v", err)
+		}
 		client.Send(realtime.NewSendErrorEvent(clientMessageID, code, message))
 		return
 	}
