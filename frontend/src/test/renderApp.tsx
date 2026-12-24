@@ -11,13 +11,13 @@ const testRealtime: RealtimeOverrides = {
   pingIntervalMs: 60_000,
 };
 
-export function renderApp(path: string) {
+export function renderApp(path: string, realtime: RealtimeOverrides = testRealtime) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const view = render(
-    <AppProviders queryClient={queryClient} realtime={testRealtime}>
+    <AppProviders queryClient={queryClient} realtime={realtime}>
       <RouterProvider router={router} />
     </AppProviders>,
   );

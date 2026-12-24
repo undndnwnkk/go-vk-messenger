@@ -9,6 +9,7 @@ export interface AuthContextValue {
   login: (credentials: Credentials, remember: boolean) => Promise<void>;
   register: (credentials: Credentials, remember: boolean) => Promise<void>;
   logout: () => void;
+  checkSession: () => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
