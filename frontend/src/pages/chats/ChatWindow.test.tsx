@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 
 import type { ChatMember, Message } from "../../api/types";
 import { writeToken } from "../../auth/tokenStore";
+import type { RealtimeOverrides } from "../../realtime/RealtimeProvider";
 import { alice, bob, makeChat, makeMessage, me } from "../../test/fixtures";
 import { mockChatApi } from "../../test/chatApi";
 import { apiUrl } from "../../test/http";
@@ -22,9 +23,9 @@ function feed() {
   return screen.getByRole("list", { name: "Messages" });
 }
 
-async function openDirectChat(messages: Message[] = []) {
+async function openDirectChat(messages: Message[] = [], realtime?: RealtimeOverrides) {
   mockChatApi(direct, () => ({ messages }));
-  const view = renderApp(`/chats/${direct.id}`);
+  const view = renderApp(`/chats/${direct.id}`, realtime);
   await screen.findByRole("heading", { name: "bob" });
   await waitFor(() => {
     expect(realtimeServer.clients.size).toBe(1);
@@ -176,8 +177,13 @@ test("edits, deletions and reactions update the feed in place", async () => {
 test("a dropped connection shows the banner, keeps the composer and catches up", async () => {
   const user = userEvent.setup();
   let history = [makeMessage({ id: 12, chat_id: direct.id, sender_id: bob.id, content: "Before" })];
-  mockChatApi(direct, () => ({ messages: history }));
-  renderApp(`/chats/${direct.id}`);
+  mockChatApi(direct, () => ({
+    messages: [
+      ...realtimeServer.sentFrames().map((frame) => realtimeServer.message(frame)),
+      ...history,
+    ],
+  }));
+  renderApp(`/chats/${direct.id}`, { backoff: { baseMs: 600, maxMs: 600 } });
   await within(await screen.findByRole("list", { name: "Messages" })).findByText("Before");
   await waitFor(() => {
     expect(realtimeServer.clients.size).toBe(1);
@@ -309,7 +315,7 @@ test("group messages show sender names from the member list", async () => {
 });
 
 test("losing the network drops the socket at once and reconnects when it is back", async () => {
-  await openDirectChat();
+  await openDirectChat([], { backoff: { baseMs: 60_000, maxMs: 60_000 } });
 
   window.dispatchEvent(new Event("offline"));
 

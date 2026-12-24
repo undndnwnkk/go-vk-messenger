@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
 import { API_URL } from "../api/client";
-import { queryKeys } from "../api/queries";
 import { readToken } from "../auth/tokenStore";
 import { useAuth } from "../auth/useAuth";
-import { applyDeliveredMessage, applyServerEvent } from "./applyServerEvent";
+import { applyDeliveredMessage } from "./applyServerEvent";
+import { createEventSync, reloadChats } from "./eventSync";
 import { Outbox } from "./Outbox";
 import {
   RealtimeClient,
@@ -58,16 +58,14 @@ export function RealtimeProvider({ children, overrides }: RealtimeProviderProps)
       return;
     }
     const { client, outbox } = runtime;
+    const eventSync = createEventSync(queryClient);
 
     const unsubscribers = [
-      client.onEvent((event) => {
-        applyServerEvent(queryClient, event);
-      }),
-      client.onOpen(({ reconnected }) => {
+      eventSync.stop,
+      client.onEvent(eventSync.apply),
+      client.onOpen(() => {
         outbox.flush();
-        if (reconnected) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.chats });
-        }
+        void reloadChats(queryClient);
       }),
     ];
     const reconnect = () => {

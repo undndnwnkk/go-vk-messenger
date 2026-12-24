@@ -76,6 +76,25 @@ function invalidated(queryClient: QueryClient, key: readonly unknown[]): boolean
   return queryClient.getQueryState(key)?.isInvalidated ?? false;
 }
 
+test("replaying a message after the chat list went back counts it once per cached chat", () => {
+  const queryClient = setup();
+  const before = chats(queryClient);
+  const event = {
+    type: "message_created",
+    data: makeMessage({ id: 11, chat_id: chatId, sender_id: bob.id, content: "new" }),
+  } as const;
+
+  applyServerEvent(queryClient, event);
+  queryClient.setQueryData(queryKeys.chats, before);
+  applyServerEvent(queryClient, event);
+
+  expect(chats(queryClient)[0]).toMatchObject({ id: chatId, unread_count: 1 });
+  expect(queryClient.getQueryData<Chat>(queryKeys.chat(chatId))).toMatchObject({
+    unread_count: 1,
+    last_message: { id: 11 },
+  });
+});
+
 test("a new message lands on top of the feed once and updates the chat list", () => {
   const queryClient = setup();
   const incoming = makeMessage({ id: 11, chat_id: chatId, sender_id: bob.id, content: "new" });

@@ -24,6 +24,7 @@ export function applyDeliveredMessage(queryClient: QueryClient, message: Message
 export function applyServerEvent(queryClient: QueryClient, event: WsServerEvent): void {
   switch (event.type) {
     case "message_created":
+    case "message_ack":
       applyDeliveredMessage(queryClient, event.data);
       return;
     case "message_edited":
@@ -42,7 +43,6 @@ export function applyServerEvent(queryClient: QueryClient, event: WsServerEvent)
       return;
     case "pong":
     case "error":
-    case "message_ack":
       return;
   }
 }
