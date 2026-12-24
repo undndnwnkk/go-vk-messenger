@@ -26,22 +26,29 @@ type Event struct {
 }
 
 type ErrorEvent struct {
-	Type  EventType `json:"type"`
-	Error struct {
+	Type            EventType `json:"type"`
+	ClientMessageID string    `json:"client_message_id,omitempty"`
+	Error           struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
 }
 
 type SendMessagePayload struct {
-	ChatID           string `json:"chat_id"`
-	Content          string `json:"content"`
-	ReplyToMessageID *int64 `json:"reply_to_message_id"`
+	ChatID           string  `json:"chat_id"`
+	Content          string  `json:"content"`
+	ReplyToMessageID *int64  `json:"reply_to_message_id"`
+	ClientMessageID  *string `json:"client_message_id"`
 }
 
 func NewErrorEvent(code, message string) []byte {
+	return NewSendErrorEvent("", code, message)
+}
+
+func NewSendErrorEvent(clientMessageID, code, message string) []byte {
 	var event ErrorEvent
 	event.Type = EventError
+	event.ClientMessageID = clientMessageID
 	event.Error.Code = code
 	event.Error.Message = message
 

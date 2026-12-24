@@ -23,7 +23,9 @@ type MessageRepositoryInterface interface {
 		senderID string,
 		content string,
 		replyToMessageID *int64,
+		clientMessageID *string,
 	) (*model.Message, error)
+	GetByClientMessageID(ctx context.Context, senderID, clientMessageID string) (*model.Message, error)
 
 	ListBefore(
 		ctx context.Context,
@@ -68,6 +70,14 @@ func (s *MessageService) Send(ctx context.Context, senderID, chatID string, req 
 	if req.ReplyToMessageID != nil && *req.ReplyToMessageID <= 0 {
 		return nil, ErrInvalidMessageID
 	}
+	if req.ClientMessageID != nil {
+		if !validClientMessageID(*req.ClientMessageID) {
+			return nil, ErrInvalidClientMessageID
+		}
+		if existing, err := s.sentWithClientID(ctx, senderID, chatID, *req.ClientMessageID); existing != nil || err != nil {
+			return existing, err
+		}
+	}
 
 	allowed, err := s.limiter.Check(ctx, senderID)
 	if err != nil {
@@ -81,12 +91,44 @@ func (s *MessageService) Send(ctx context.Context, senderID, chatID string, req 
 		return nil, fmt.Errorf("check message chat access: %w", err)
 	}
 
-	msg, err := s.msgRepo.Create(ctx, chatID, senderID, req.Content, req.ReplyToMessageID)
+	msg, err := s.msgRepo.Create(ctx, chatID, senderID, req.Content, req.ReplyToMessageID, req.ClientMessageID)
+	if errors.Is(err, repository.ErrDuplicateClientMessageID) && req.ClientMessageID != nil {
+		existing, lookupErr := s.sentWithClientID(ctx, senderID, chatID, *req.ClientMessageID)
+		if existing != nil || lookupErr != nil {
+			return existing, lookupErr
+		}
+	}
 	if err != nil {
 		return nil, messageRepoError(err)
 	}
 
 	return msg, nil
+}
+
+func (s *MessageService) sentWithClientID(ctx context.Context, senderID, chatID, clientMessageID string) (*model.Message, error) {
+	existing, err := s.msgRepo.GetByClientMessageID(ctx, senderID, clientMessageID)
+	if errors.Is(err, repository.ErrMessageNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if existing.ChatID != chatID {
+		return nil, ErrClientMessageIDConflict
+	}
+	return existing, nil
+}
+
+func validClientMessageID(id string) bool {
+	if len(id) == 0 || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *MessageService) History(ctx context.Context, userID, chatID string, beforeID *int64, limit int) (*model.MessagePage, error) {
@@ -200,12 +242,14 @@ func messageRepoError(err error) error {
 }
 
 var (
-	ErrNotMessageAuthor       = errors.New("only the message author can edit or delete it")
-	ErrEmptyMessage           = errors.New("message cannot be empty")
-	ErrMessageTooLong         = errors.New("message is too long")
-	ErrInvalidLimit           = errors.New("invalid limit")
-	ErrInvalidCursor          = errors.New("invalid cursor")
-	ErrEmptySearchQuery       = errors.New("search query cannot be empty")
-	ErrRateLimited            = errors.New("too many messages")
-	ErrRateLimiterUnavailable = errors.New("message rate limiter unavailable")
+	ErrNotMessageAuthor        = errors.New("only the message author can edit or delete it")
+	ErrEmptyMessage            = errors.New("message cannot be empty")
+	ErrMessageTooLong          = errors.New("message is too long")
+	ErrInvalidLimit            = errors.New("invalid limit")
+	ErrInvalidCursor           = errors.New("invalid cursor")
+	ErrEmptySearchQuery        = errors.New("search query cannot be empty")
+	ErrRateLimited             = errors.New("too many messages")
+	ErrRateLimiterUnavailable  = errors.New("message rate limiter unavailable")
+	ErrInvalidClientMessageID  = errors.New("client_message_id must be 1 to 64 letters, digits, '-' or '_'")
+	ErrClientMessageIDConflict = errors.New("client_message_id was already used in another chat")
 )

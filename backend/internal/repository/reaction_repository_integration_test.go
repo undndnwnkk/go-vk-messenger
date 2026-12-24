@@ -27,7 +27,7 @@ func testMessageReactionsPostgres(t *testing.T, ctx context.Context, pool *pgxpo
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg, err := repo.Create(ctx, chat.ID, users[0], "react here", nil)
+	msg, err := repo.Create(ctx, chat.ID, users[0], "react here", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

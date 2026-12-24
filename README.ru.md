@@ -292,7 +292,9 @@ cp .env.example .env.local   # VITE_API_URL, по умолчанию http://loca
 npm run dev                  # http://localhost:5173
 ```
 
-Скрипты: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + проверка Prettier), `npm run typecheck`, `npm run format`. Каждый скрипт сначала заново генерирует `src/api/schema.gen.ts` из `backend/api/openapi.yaml`; файл не коммитится. Дизайн-токены берутся из `docs/design/handoff/tokens.css`. Решения: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md).
+Скрипты: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + проверка Prettier), `npm run typecheck`, `npm run format`. Каждый скрипт сначала заново генерирует `src/api/schema.gen.ts` из `backend/api/openapi.yaml`; файл не коммитится. Дизайн-токены берутся из `docs/design/handoff/tokens.css`. Решения: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md), [ADR 0007](docs/adr/0007-frontend-realtime-client.md), [ADR 0009](docs/adr/0009-frontend-message-actions.md).
+
+В чате: правый клик, долгое нажатие или Enter на сообщении открывают ответ, реакции, правку и удаление; ArrowUp в пустом поле ввода редактирует последнее своё сообщение; кнопки поиска и участников в шапке чата открывают поиск по переписке и информацию о группе (участники, mute, добавление, удаление, выход).
 
 ## Миграции
 
@@ -583,6 +585,12 @@ Authorization: Bearer <JWT>
   ]
 }
 ```
+
+### Участники
+
+`DELETE /api/v1/chats/{chatID}/members/{userID}` со своим ID — выход из группы; это может любой участник. Если уходит последний администратор, администратором становится участник, вступивший раньше всех. Владельца группы (`created_by`) другие удалить не могут (`403 cannot_remove_owner`).
+
+`GET /api/v1/chats/{chatID}/members` возвращает участников в порядке вступления. Кроме `chat_id`, `user_id`, `role`, `joined_at` и `last_read_message_id` каждый элемент содержит `username`, чтобы клиент мог подписывать сообщения в группах и отметки прочтения без дополнительных запросов.
 
 ### Send message
 
@@ -940,12 +948,15 @@ Client:
   "type": "send_message",
   "data": {
     "chat_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    "content": "hello"
+    "content": "hello",
+    "client_message_id": "6f1c2a8e-3b7d-4c55-9e0a-1d2f3a4b5c6d"
   }
 }
 ```
 
 Sender всегда берётся из JWT. `sender_id` из payload игнорируется.
+
+`client_message_id` необязателен (от 1 до 64 латинских букв, цифр, `-` или `_`) и возвращается в `message_ack` и в `error` для этой отправки. Это ключ идемпотентности: повторная отправка с тем же ID возвращает сообщение, сохранённое в первый раз, не создаёт копию и не расходует лимит частоты. Поэтому клиент может безопасно повторить отправку, если связь оборвалась до ack. Повтор ID в другом чате даёт `client_message_id_conflict`. `POST /chats/{chatID}/messages` принимает то же поле.
 
 ### message_ack
 
@@ -1069,7 +1080,7 @@ Sender всегда берётся из JWT. `sender_id` из payload игнор
 }
 ```
 
-Malformed JSON и unsupported event type не закрывают connection. Сервер отправляет error event и продолжает читать.
+Malformed JSON и unsupported event type не закрывают connection. Сервер отправляет error event и продолжает читать. Ошибка для `send_message` с `client_message_id` содержит его в поле верхнего уровня `client_message_id`.
 
 ## Manual smoke checklist
 

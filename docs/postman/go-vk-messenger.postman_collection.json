@@ -452,6 +452,9 @@
               "  ['alice_id', 'bob_id', 'carol_id'].forEach(function (key) {",
               "    pm.expect(ids).to.include(pm.collectionVariables.get(key));",
               "  });",
+              "});",
+              "pm.test('members carry usernames', function () {",
+              "  pm.expect(json.map(member => member.username).sort()).to.eql(['alice', 'bob', 'carol']);",
               "});"
             ],
             "type": "text/javascript"
@@ -710,6 +713,121 @@
             "exec": [
               "pm.test('mark read ok', function () { pm.response.to.have.status(200); });",
               "pm.test('read state uses message id', function () { pm.expect(pm.response.json().last_read_message_id).to.eql(Number(pm.collectionVariables.get('message_id'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Send With Client Message ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{alice_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/chats/{{chat_id}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"sent once\",\n  \"client_message_id\": \"postman-client-1\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('message created', function () { pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set('client_message_db_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat Send With Client Message ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{alice_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/chats/{{chat_id}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"sent once\",\n  \"client_message_id\": \"postman-client-1\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('repeat returns the saved message', function () {",
+              "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('client_message_db_id'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Carol Leaves Group",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{carol_token}}"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/chats/{{group_chat_id}}/members/{{carol_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('leave group returns 204', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Group Members After Leave",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{bob_token}}"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/chats/{{group_chat_id}}/members"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('carol is gone', function () {",
+              "  pm.expect(pm.response.json().map(member => member.username).sort()).to.eql(['alice', 'bob']);",
+              "});"
             ]
           }
         }

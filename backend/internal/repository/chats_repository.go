@@ -213,7 +213,7 @@ func (r *ChatRepository) ListMembers(
 	for rows.Next() {
 		var m model.ChatMember
 
-		if err := rows.Scan(&m.ChatID, &m.UserID, &m.Role, &m.JoinedAt, &m.LastReadMessageID); err != nil {
+		if err := rows.Scan(&m.ChatID, &m.UserID, &m.Username, &m.Role, &m.JoinedAt, &m.LastReadMessageID); err != nil {
 			return nil, fmt.Errorf("chat repository: %w", err)
 		}
 
@@ -238,6 +238,34 @@ func (r *ChatRepository) AddMember(
 			return ErrMemberAlreadyExists
 		}
 		return fmt.Errorf("add member: %w", err)
+	}
+	return nil
+}
+
+func (r *ChatRepository) LeaveGroup(ctx context.Context, chatID, userID string) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("leave group transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, lockChatQuery, chatID); err != nil {
+		return fmt.Errorf("lock chat: %w", err)
+	}
+	var role model.ChatRole
+	if err := tx.QueryRow(ctx, deleteMemberReturningRoleQuery, chatID, userID).Scan(&role); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrMemberNotFound
+		}
+		return fmt.Errorf("leave group: %w", err)
+	}
+	if role == model.Admin {
+		if _, err := tx.Exec(ctx, promoteSuccessorQuery, chatID); err != nil {
+			return fmt.Errorf("promote successor: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("leave group transaction: %w", err)
 	}
 	return nil
 }
@@ -383,9 +411,25 @@ var (
 	getChatMemberQuery = `
 		SELECT chat_id, user_id, role, joined_at, last_read_message_id FROM chat_members WHERE chat_id = $1 AND user_id = $2
 	`
-	getChatMembersQuery = "SELECT chat_id, user_id, role, joined_at, last_read_message_id FROM chat_members WHERE chat_id = $1"
-	deleteMemberQuery   = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
-	advanceReadQuery    = `
+	getChatMembersQuery = `
+		SELECT m.chat_id, m.user_id, u.username, m.role, m.joined_at, m.last_read_message_id
+		FROM chat_members m
+		JOIN users u ON u.id = m.user_id
+		WHERE m.chat_id = $1
+		ORDER BY m.joined_at, u.username
+	`
+	deleteMemberQuery              = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2"
+	lockChatQuery                  = "SELECT id FROM chats WHERE id = $1 FOR UPDATE"
+	deleteMemberReturningRoleQuery = "DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2 RETURNING role"
+	promoteSuccessorQuery          = `
+		UPDATE chat_members SET role = 'admin'
+		WHERE chat_id = $1
+		  AND NOT EXISTS (SELECT 1 FROM chat_members WHERE chat_id = $1 AND role = 'admin')
+		  AND user_id = (
+			SELECT user_id FROM chat_members WHERE chat_id = $1 ORDER BY joined_at, user_id LIMIT 1
+		  )
+	`
+	advanceReadQuery = `
  UPDATE chat_members
  SET last_read_message_id = $3
  WHERE chat_id = $1

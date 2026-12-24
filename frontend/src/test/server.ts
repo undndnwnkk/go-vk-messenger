@@ -1,3 +1,5 @@
 import { setupServer } from "msw/node";
 
-export const server = setupServer();
+import { realtimeServer } from "./realtime";
+
+export const server = setupServer(realtimeServer.handler);

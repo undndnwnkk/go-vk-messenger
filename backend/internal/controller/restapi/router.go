@@ -156,6 +156,10 @@ func publicError(err error) (int, string, string) {
 		return http.StatusBadRequest, "invalid_cursor", service.ErrInvalidCursor.Error()
 	case errors.Is(err, service.ErrEmptySearchQuery):
 		return http.StatusBadRequest, "empty_search_query", service.ErrEmptySearchQuery.Error()
+	case errors.Is(err, service.ErrInvalidClientMessageID):
+		return http.StatusBadRequest, "invalid_client_message_id", service.ErrInvalidClientMessageID.Error()
+	case errors.Is(err, service.ErrClientMessageIDConflict):
+		return http.StatusConflict, "client_message_id_conflict", service.ErrClientMessageIDConflict.Error()
 	case errors.Is(err, service.ErrRateLimited):
 		return http.StatusTooManyRequests, "rate_limited", service.ErrRateLimited.Error()
 	case errors.Is(err, service.ErrInvalidMessageID):
@@ -164,8 +168,8 @@ func publicError(err error) (int, string, string) {
 		return http.StatusBadRequest, "invalid_id", service.ErrInvalidID.Error()
 	case errors.Is(err, service.ErrTargetUserNotFound):
 		return http.StatusNotFound, "user_not_found", service.ErrTargetUserNotFound.Error()
-	case errors.Is(err, service.ErrCannotRemoveSelf):
-		return http.StatusConflict, "cannot_remove_self", service.ErrCannotRemoveSelf.Error()
+	case errors.Is(err, service.ErrCannotRemoveOwner):
+		return http.StatusForbidden, "cannot_remove_owner", service.ErrCannotRemoveOwner.Error()
 	case errors.Is(err, service.ErrChatNotFound):
 		return http.StatusNotFound, "chat_not_found", service.ErrChatNotFound.Error()
 	case errors.Is(err, service.ErrMessageNotFound):

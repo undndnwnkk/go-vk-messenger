@@ -57,7 +57,10 @@ func (r *httpMessageRepo) Delete(_ context.Context, chat, sender string, id int6
 	return &model.Message{ID: id, ChatID: chat, SenderID: sender, Deleted: true, DeletedAt: &now}, r.mutationErr
 }
 
-func (r *httpMessageRepo) Create(_ context.Context, chat, sender, content string, replyToMessageID *int64) (*model.Message, error) {
+func (r *httpMessageRepo) GetByClientMessageID(context.Context, string, string) (*model.Message, error) {
+	return nil, repository.ErrMessageNotFound
+}
+func (r *httpMessageRepo) Create(_ context.Context, chat, sender, content string, replyToMessageID *int64, _ *string) (*model.Message, error) {
 	r.called, r.chat, r.sender, r.content = true, chat, sender, content
 	return &model.Message{ID: 1, ChatID: chat, SenderID: sender, Content: content, ReplyToMessageID: replyToMessageID, ReplyTo: r.reply}, r.err
 }

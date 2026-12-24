@@ -31,7 +31,7 @@ func testMessageRepliesPostgres(t *testing.T, ctx context.Context, pool *pgxpool
 	}
 	create := func(chatID, sender, text string, replyID *int64) *model.Message {
 		t.Helper()
-		msg, err := repo.Create(ctx, chatID, sender, text, replyID)
+		msg, err := repo.Create(ctx, chatID, sender, text, replyID, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func testMessageRepliesPostgres(t *testing.T, ctx context.Context, pool *pgxpool
 		{"Missing", chat.ID, missing}, {"Deleted", chat.ID, parent.ID}, {"OtherChat", other.ID, reply.ID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := repo.Create(ctx, tc.chat, userID, "invalid reply", &tc.target); !errors.Is(err, ErrMessageNotFound) {
+			if _, err := repo.Create(ctx, tc.chat, userID, "invalid reply", &tc.target, nil); !errors.Is(err, ErrMessageNotFound) {
 				t.Fatalf("create: %v", err)
 			}
 		})

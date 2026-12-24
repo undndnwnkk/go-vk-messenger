@@ -40,6 +40,7 @@ type ChatLastMessage struct {
 type ChatMember struct {
 	ChatID            string    `db:"chat_id" json:"chat_id"`
 	UserID            string    `db:"user_id" json:"user_id"`
+	Username          string    `db:"username" json:"username"`
 	Role              ChatRole  `db:"role" json:"role"`
 	JoinedAt          time.Time `db:"joined_at" json:"joined_at"`
 	LastReadMessageID *int64    `db:"last_read_message_id" json:"last_read_message_id,omitempty"`

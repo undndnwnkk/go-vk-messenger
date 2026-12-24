@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import { API_URL } from "../../api/client";
 import type { Chat } from "../../api/types";
 import { writeToken } from "../../auth/tokenStore";
 import { alice, bob, makeChat, me } from "../../test/fixtures";
+import { apiError, apiUrl } from "../../test/http";
 import { renderApp } from "../../test/renderApp";
 import { server } from "../../test/server";
 
@@ -148,4 +149,98 @@ test("creating a group sends the title and selected members", async () => {
     expect(router.state.location.pathname).toBe("/chats/77777777-7777-4777-8777-777777777777");
   });
   expect(createdWith).toEqual({ title: "Q4", user_ids: [alice.id] });
+});
+
+test("shows skeleton rows while loading, then the empty state", async () => {
+  useApi([]);
+  server.use(
+    http.get(apiUrl("/api/v1/chats"), async () => {
+      await delay(50);
+      return HttpResponse.json([]);
+    }),
+  );
+  renderApp("/chats");
+
+  const list = await screen.findByRole("navigation", { name: "Chats" });
+  expect(list).toHaveAttribute("aria-busy", "true");
+  expect(await within(list).findByText("No chats yet")).toBeInTheDocument();
+  expect(list).toHaveAttribute("aria-busy", "false");
+});
+
+test("a failed chat list shows the status and recovers on retry", async () => {
+  useApi([]);
+  let calls = 0;
+  server.use(
+    http.get(apiUrl("/api/v1/chats"), () => {
+      calls += 1;
+      return calls === 1
+        ? apiError(503, "service_unavailable", "dependency unavailable")
+        : HttpResponse.json([groupChat]);
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/chats");
+
+  const list = await screen.findByRole("navigation", { name: "Chats" });
+  expect(await within(list).findByText("Couldn't load chats")).toBeInTheDocument();
+  expect(within(list).getByText("Request failed (503)")).toBeInTheDocument();
+
+  await user.click(within(list).getByRole("button", { name: "Try again" }));
+
+  expect(await within(list).findByRole("link", { name: /Platform team/ })).toBeInTheDocument();
+  expect(calls).toBe(2);
+});
+
+test("a failed direct chat creation keeps the dialog open with the error", async () => {
+  useApi([]);
+  server.use(
+    http.post(apiUrl("/api/v1/chats/direct"), () =>
+      apiError(404, "user_not_found", "target user not found"),
+    ),
+  );
+  const user = userEvent.setup();
+  const { router } = renderApp("/chats");
+
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
+  const dialog = await screen.findByRole("dialog", { name: "New chat" });
+  await user.click(await within(dialog).findByRole("button", { name: /bob/ }));
+
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "This user doesn't exist anymore.",
+  );
+  expect(router.state.location.pathname).toBe("/chats");
+});
+
+test("a rejected group shows the API error in the dialog", async () => {
+  useApi([]);
+  server.use(
+    http.post(apiUrl("/api/v1/chats/group"), () =>
+      apiError(400, "invalid_title", "title must contain 1 to 100 characters after trimming"),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/chats");
+
+  await user.click(await screen.findByRole("button", { name: "Create group" }));
+  const dialog = await screen.findByRole("dialog", { name: "New group" });
+  await user.type(within(dialog).getByRole("textbox", { name: "Group name" }), "Team");
+  await user.click(within(dialog).getByRole("button", { name: "Create group" }));
+
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "Use 1 to 100 characters for the group name.",
+  );
+});
+
+test("people search errors are shown instead of results", async () => {
+  useApi([]);
+  server.use(http.get(apiUrl("/api/v1/users/search"), () => apiError(500, "internal_error")));
+  const user = userEvent.setup();
+  renderApp("/chats");
+
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
+  const dialog = await screen.findByRole("dialog", { name: "New chat" });
+
+  expect(await within(dialog).findByRole("status")).toHaveTextContent(
+    "Something went wrong on our side.",
+  );
 });

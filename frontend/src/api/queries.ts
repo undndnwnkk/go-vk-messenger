@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
 
@@ -9,7 +9,11 @@ export const queryKeys = {
   chats: ["chats"] as const,
   chat: (chatId: string) => ["chats", chatId] as const,
   messages: (chatId: string) => ["chats", chatId, "messages"] as const,
+  members: (chatId: string) => ["chats", chatId, "members"] as const,
+  messageSearch: (chatId: string, query: string) => ["chats", chatId, "search", query] as const,
 };
+
+export const MESSAGES_PAGE_SIZE = 50;
 
 export const meQuery = queryOptions({
   queryKey: queryKeys.me,
@@ -41,14 +45,47 @@ export function chatQuery(chatId: string) {
 }
 
 export function messagesQuery(chatId: string) {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: queryKeys.messages(chatId),
-    queryFn: ({ signal }) =>
+    queryFn: ({ pageParam, signal }) =>
       unwrap(
         api.GET("/api/v1/chats/{chatID}/messages", {
-          params: { path: { chatID: chatId }, query: { limit: 50 } },
+          params: {
+            path: { chatID: chatId },
+            query:
+              pageParam === undefined
+                ? { limit: MESSAGES_PAGE_SIZE }
+                : { limit: MESSAGES_PAGE_SIZE, before_id: pageParam },
+          },
           signal,
         }),
       ),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+}
+
+export function membersQuery(chatId: string) {
+  return queryOptions({
+    queryKey: queryKeys.members(chatId),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/api/v1/chats/{chatID}/members", { params: { path: { chatID: chatId } }, signal }),
+      ),
+  });
+}
+
+export function messageSearchQuery(chatId: string, query: string) {
+  return queryOptions({
+    queryKey: queryKeys.messageSearch(chatId, query),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/api/v1/chats/{chatID}/messages/search", {
+          params: { path: { chatID: chatId }, query: { q: query } },
+          signal,
+        }),
+      ),
+    enabled: query !== "",
+    staleTime: 10_000,
   });
 }

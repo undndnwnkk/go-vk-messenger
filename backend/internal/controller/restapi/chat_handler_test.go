@@ -31,6 +31,7 @@ type httpChatRepo struct {
 	readErr                       error
 	readMessageID                 int64
 	err                           error
+	owner, left                   string
 }
 
 func (r *httpChatRepo) CreateGroup(_ context.Context, creator, title string, ids []string) (*model.Chat, error) {
@@ -46,12 +47,17 @@ func (r *httpChatRepo) GetOrCreateDirect(_ context.Context, a, b string) (*model
 }
 func (r *httpChatRepo) GetByID(_ context.Context, id string) (*model.Chat, error) {
 	r.chatID = id
-	return &model.Chat{ID: id, Type: model.Group}, r.err
+	return &model.Chat{ID: id, Type: model.Group, CreatedBy: r.owner}, r.err
 }
 func (r *httpChatRepo) GetByIDForUser(_ context.Context, id, user string) (*model.Chat, error) {
 	r.chatID = id
 	r.caller = user
-	return &model.Chat{ID: id, Muted: r.muted, MuteVersion: r.muteVersion}, r.err
+	return &model.Chat{ID: id, Type: model.Group, Muted: r.muted, MuteVersion: r.muteVersion}, r.err
+}
+func (r *httpChatRepo) LeaveGroup(_ context.Context, id, user string) error {
+	r.chatID = id
+	r.left = user
+	return r.err
 }
 func (r *httpChatRepo) ListByUser(_ context.Context, user string) ([]model.Chat, error) {
 	r.caller = user
@@ -227,7 +233,6 @@ func TestChatHTTPInputErrors(t *testing.T) {
 		{"POST", "/api/v1/chats/direct", `{"user2_id":"` + missing + `"}`, 404, "user_not_found"},
 		{"POST", chat + "/members/" + missing, "", 404, "user_not_found"},
 		{"POST", "/api/v1/chats/group", `{"title":"ok","user_ids":["` + missing + `"]}`, 404, "user_not_found"},
-		{"DELETE", chat + "/members/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "", 409, "cannot_remove_self"},
 		{"POST", "/api/v1/chats/group", `{"title":"` + strings.Repeat("?", 101) + `"}`, 400, "invalid_title"},
 	} {
 		t.Run(tc.method+tc.path+tc.code, func(t *testing.T) {
@@ -262,7 +267,7 @@ func TestChatResponseJSON(t *testing.T) {
 		keys  []string
 	}{
 		{model.Chat{}, []string{"id", "type", "title", "created_by", "created_at", "unread_count", "muted", "mute_version"}},
-		{model.ChatMember{}, []string{"chat_id", "user_id", "role", "joined_at"}},
+		{model.ChatMember{}, []string{"chat_id", "user_id", "username", "role", "joined_at"}},
 	} {
 		rec := httptest.NewRecorder()
 		WriteJSON(rec, http.StatusOK, tc.value)
@@ -281,5 +286,28 @@ func TestChatResponseJSON(t *testing.T) {
 		if _, ok := tc.value.(model.Chat); ok && string(fields["title"]) != "null" {
 			t.Fatal("nil title must be null")
 		}
+	}
+}
+
+func TestLeaveGroupAndOwnerProtection(t *testing.T) {
+	const chat = "/api/v1/chats/cccccccc-cccc-4ccc-8ccc-cccccccccccc/members/"
+	repo := &httpChatRepo{role: model.Member}
+	handler, token := chatTestHandler(t, repo)
+	req := httptest.NewRequest("DELETE", chat+"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent || repo.left != "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" {
+		t.Fatalf("leave status=%d left=%q body=%s", rec.Code, repo.left, rec.Body.String())
+	}
+
+	repo = &httpChatRepo{owner: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}
+	handler, token = chatTestHandler(t, repo)
+	req = httptest.NewRequest("DELETE", chat+"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"code":"cannot_remove_owner"`) || repo.target != "" {
+		t.Fatalf("owner status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }

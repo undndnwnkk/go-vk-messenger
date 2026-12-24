@@ -292,7 +292,9 @@ cp .env.example .env.local   # VITE_API_URL, default http://localhost:8080
 npm run dev                  # http://localhost:5173
 ```
 
-Scripts: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + Prettier check), `npm run typecheck`, `npm run format`. Every script regenerates `src/api/schema.gen.ts` from `backend/api/openapi.yaml` first; the file is not committed. Design tokens come from `docs/design/handoff/tokens.css`. Decisions: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md).
+Scripts: `npm run build`, `npm test` (Vitest + Testing Library + MSW), `npm run lint` (ESLint + Prettier check), `npm run typecheck`, `npm run format`. Every script regenerates `src/api/schema.gen.ts` from `backend/api/openapi.yaml` first; the file is not committed. Design tokens come from `docs/design/handoff/tokens.css`. Decisions: [ADR 0003](docs/adr/0003-frontend-design-tokens.md), [ADR 0004](docs/adr/0004-frontend-generated-api-client.md), [ADR 0005](docs/adr/0005-frontend-access-token-handling.md), [ADR 0007](docs/adr/0007-frontend-realtime-client.md), [ADR 0009](docs/adr/0009-frontend-message-actions.md).
+
+In a chat: right-click, long-press or press Enter on a message for reply, reactions, edit and delete; ArrowUp in an empty composer edits your last message; the search and group buttons in the chat header open in-chat search and group info (members, mute, add, remove, leave).
 
 ## Migrations
 
@@ -623,6 +625,7 @@ Authorization: Bearer <JWT>
   {
     "chat_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "username": "alice",
     "role": "admin",
     "joined_at": "2026-09-24T10:00:00Z",
     "last_read_message_id": 123
@@ -630,12 +633,16 @@ Authorization: Bearer <JWT>
 ]
 ```
 
+Members are ordered by join time. `username` lets clients label group messages and read receipts without extra requests.
+
 Group admins can manage members:
 
 ```text
 POST   /api/v1/chats/{chatID}/members/{userID}
 DELETE /api/v1/chats/{chatID}/members/{userID}
 ```
+
+`DELETE` with your own user ID leaves the group; any member can do that. When the last admin leaves, the member who joined earliest becomes admin. The group owner (`created_by`) cannot be removed by others (`403 cannot_remove_owner`).
 
 ### Send message
 
@@ -974,12 +981,15 @@ Client:
   "type": "send_message",
   "data": {
     "chat_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    "content": "hello"
+    "content": "hello",
+    "client_message_id": "6f1c2a8e-3b7d-4c55-9e0a-1d2f3a4b5c6d"
   }
 }
 ```
 
 The sender is always taken from JWT. `sender_id` from the payload is ignored.
+
+`client_message_id` is optional (1 to 64 letters, digits, `-` or `_`) and is echoed in `message_ack` and in the `error` for that send. It is an idempotency key: sending the same ID again returns the message saved the first time instead of a copy and does not count against the rate limit, so a client can safely resend after losing the connection before the ack. Reusing an ID in another chat returns `client_message_id_conflict`. `POST /chats/{chatID}/messages` accepts the same field.
 
 ### message_ack
 
@@ -1124,7 +1134,7 @@ Broadcast to other online chat members when a read position advances.
 }
 ```
 
-Malformed JSON and unsupported event types do not close the connection. The server sends an error event and keeps reading.
+Malformed JSON and unsupported event types do not close the connection. The server sends an error event and keeps reading. An error for a `send_message` that carried `client_message_id` includes it as a top-level `client_message_id` field.
 
 ## Manual smoke checklist
 

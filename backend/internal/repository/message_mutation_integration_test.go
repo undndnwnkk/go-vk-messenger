@@ -30,7 +30,7 @@ func testMessageMutationsPostgres(t *testing.T, ctx context.Context, pool *pgxpo
 	}
 	create := func(content string) *model.Message {
 		t.Helper()
-		msg, err := repo.Create(ctx, chat.ID, users[0], content, nil)
+		msg, err := repo.Create(ctx, chat.ID, users[0], content, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

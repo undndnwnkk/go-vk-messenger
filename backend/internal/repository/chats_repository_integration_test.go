@@ -91,6 +91,12 @@ func TestChatRepositoryPostgres(t *testing.T) {
 		if err != nil || len(members) != 3 {
 			t.Fatalf("members: %+v %v", members, err)
 		}
+		usernames := map[string]string{users[0]: "user0", users[1]: "user1", users[2]: "user2"}
+		for _, m := range members {
+			if m.Username != usernames[m.UserID] {
+				t.Fatalf("member %s username = %q, want %q", m.UserID, m.Username, usernames[m.UserID])
+			}
+		}
 		for _, user := range users[:3] {
 			m, err := repo.GetMember(ctx, group.ID, user)
 			if err != nil {
@@ -221,11 +227,11 @@ func TestChatRepositoryPostgres(t *testing.T) {
 	})
 	t.Run("ReadStatus", func(t *testing.T) {
 		messages := NewMessageRepository(pool)
-		own, err := messages.Create(ctx, group.ID, users[0], "own", nil)
+		own, err := messages.Create(ctx, group.ID, users[0], "own", nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		incoming, err := messages.Create(ctx, group.ID, users[1], "incoming", nil)
+		incoming, err := messages.Create(ctx, group.ID, users[1], "incoming", nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +239,7 @@ func TestChatRepositoryPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		other, err := messages.Create(ctx, otherChat.ID, users[0], "other chat", nil)
+		other, err := messages.Create(ctx, otherChat.ID, users[0], "other chat", nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -312,7 +318,7 @@ func TestChatRepositoryPostgres(t *testing.T) {
 		if bobGroup.UnreadCount != 0 {
 			t.Fatalf("new member unread count before new message = %d, want 0", bobGroup.UnreadCount)
 		}
-		next, err := messages.Create(ctx, group.ID, users[0], "new after add", nil)
+		next, err := messages.Create(ctx, group.ID, users[0], "new after add", nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -345,7 +351,7 @@ func TestChatRepositoryPostgres(t *testing.T) {
 
 		ids := make([]int64, 300)
 		for i := range ids {
-			msg, err := messages.Create(ctx, concurrentChat.ID, users[1], fmt.Sprintf("message %d", i+1), nil)
+			msg, err := messages.Create(ctx, concurrentChat.ID, users[1], fmt.Sprintf("message %d", i+1), nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

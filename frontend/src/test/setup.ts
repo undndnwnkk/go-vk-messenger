@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
 
+import { realtimeServer } from "./realtime";
 import { server } from "./server";
 
 Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -20,6 +21,10 @@ Object.defineProperty(HTMLDialogElement.prototype, "close", {
   },
 });
 
+Element.prototype.scrollIntoView = function scrollIntoView() {
+  return undefined;
+};
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
 });
@@ -27,6 +32,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  realtimeServer.reset();
   localStorage.clear();
   sessionStorage.clear();
 });

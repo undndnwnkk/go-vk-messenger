@@ -6,9 +6,14 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/undndnwnkk/go-vk-messenger/internal/model"
 )
+
+const clientMessageIDIndex = "messages_sender_client_message_id_key"
+
+var ErrDuplicateClientMessageID = errors.New("client message id already used")
 
 type MessageRepository struct {
 	db *pgxpool.Pool
@@ -23,17 +28,30 @@ func (r *MessageRepository) Create(
 	senderID string,
 	content string,
 	replyToMessageID *int64,
+	clientMessageID *string,
 ) (*model.Message, error) {
 	res, err := scanMessage(r.db.QueryRow(
 		ctx,
 		createMessageQuery,
-		chatID, senderID, content, replyToMessageID,
+		chatID, senderID, content, replyToMessageID, clientMessageID,
 	))
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == clientMessageIDIndex {
+			return nil, ErrDuplicateClientMessageID
+		}
 		return nil, fmt.Errorf("error creating message: %w", err)
 	}
 
 	return res, nil
+}
+
+func (r *MessageRepository) GetByClientMessageID(ctx context.Context, senderID, clientMessageID string) (*model.Message, error) {
+	msg, err := scanMessage(r.db.QueryRow(ctx, `SELECT `+messageColumns+` FROM messages WHERE sender_id = $1 AND client_message_id = $2`, senderID, clientMessageID))
+	if err != nil {
+		return nil, fmt.Errorf("get message by client id: %w", err)
+	}
+	return msg, nil
 }
 
 func scanMessage(row pgx.Row) (*model.Message, error) {
@@ -167,8 +185,8 @@ const messageColumns = `id, chat_id, sender_id, content, created_at, edited_at, 
 
 var (
 	createMessageQuery = `
-		INSERT INTO messages (chat_id, sender_id, content, reply_to_message_id)
-		SELECT $1, $2, $3, $4::bigint
+		INSERT INTO messages (chat_id, sender_id, content, reply_to_message_id, client_message_id)
+		SELECT $1, $2, $3, $4::bigint, $5
 		WHERE $4::bigint IS NULL OR EXISTS (
 			SELECT 1 FROM messages
 			WHERE chat_id = $1 AND id = $4 AND deleted_at IS NULL
