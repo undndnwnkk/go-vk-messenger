@@ -170,7 +170,7 @@ func (r *MessageRepository) Search(
 ) ([]model.Message, error) {
 	messages := make([]model.Message, 0)
 
-	rows, err := r.db.Query(ctx, searchMessagesQuery, chatID, query, limit)
+	rows, err := r.db.Query(ctx, searchMessagesQuery, chatID, "%"+escapeLike(query)+"%", limit)
 	if err != nil {
 		return nil, fmt.Errorf("error searching messages: %w", err)
 	}
@@ -228,7 +228,7 @@ var (
 		SELECT ` + messageColumns + `
 		FROM messages
 		WHERE chat_id = $1 AND deleted_at IS NULL
-  			AND content ILIKE '%' || $2 || '%'
+  			AND content ILIKE $2
 		ORDER BY id DESC
 		LIMIT $3;
 	`

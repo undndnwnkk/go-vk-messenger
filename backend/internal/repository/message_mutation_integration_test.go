@@ -112,7 +112,7 @@ func testMessageMutationsPostgres(t *testing.T, ctx context.Context, pool *pgxpo
 		t.Fatal(err)
 	}
 	assertUnread(0, &first.ID)
-	found, err = repo.Search(ctx, chat.ID, "%", 50)
+	found, err = repo.Search(ctx, chat.ID, "", 50)
 	if err != nil || len(found) != 0 {
 		t.Fatalf("deleted search=%+v err=%v", found, err)
 	}

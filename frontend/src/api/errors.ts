@@ -53,6 +53,7 @@ const friendlyMessages: Record<string, string> = {
   message_not_found: "This message no longer exists.",
   empty_message: "Write something first.",
   message_too_long: "Messages can be up to 4000 characters.",
+  invalid_text: "This text contains characters that can't be used.",
   forbidden: "Only group admins can do that.",
   cannot_remove_owner: "The group owner can't be removed.",
   already_member: "Already in this group.",
