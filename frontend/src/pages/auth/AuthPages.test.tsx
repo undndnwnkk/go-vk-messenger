@@ -32,6 +32,22 @@ describe("sign in", () => {
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
   });
 
+  test("too many failed sign-ins tell the user when to try again", async () => {
+    server.use(
+      http.post(apiUrl("/api/v1/auth/login"), () =>
+        apiError(429, "too_many_login_attempts", "too many login attempts"),
+      ),
+    );
+    renderApp("/login");
+    const user = await fillCredentials("sam", "password-123");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many failed sign-ins. Try again in 15 minutes.",
+    );
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
   test("a network failure shows a connection message", async () => {
     server.use(http.post(apiUrl("/api/v1/auth/login"), () => HttpResponse.error()));
     renderApp("/login");
