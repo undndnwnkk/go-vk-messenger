@@ -159,7 +159,7 @@ export function MessageBubble({
     const reply = item.replyTo;
     bubble = (
       <div
-        className={`min-w-0 px-3 py-2 ${colors} ${bubbleRadius(own, firstInCluster, lastInCluster)}`}
+        className={`max-w-full min-w-0 px-3 py-2 ${colors} ${bubbleRadius(own, firstInCluster, lastInCluster)}`}
       >
         {reply && (
           <div
@@ -176,12 +176,12 @@ export function MessageBubble({
             </div>
           </div>
         )}
-        <div className="flex flex-wrap items-end justify-end gap-x-3">
+        <div className="flex flex-wrap items-end gap-x-3">
           <span className="min-w-0 flex-[0_1_auto] text-md [overflow-wrap:anywhere] whitespace-pre-wrap">
             {highlightText(item.content, highlight)}
           </span>
           <span
-            className={`inline-flex flex-none items-center gap-1 text-xs leading-5 whitespace-nowrap ${meta}`}
+            className={`ml-auto inline-flex flex-none items-center gap-1 text-xs leading-5 whitespace-nowrap ${meta}`}
           >
             {item.edited && <span>edited</span>}
             {time}
