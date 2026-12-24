@@ -3,7 +3,7 @@
 [![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
 [![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
 [![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
-![Coverage](https://img.shields.io/badge/coverage-74.4%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-78.2%25-brightgreen)
 
 Plover — мессенджер реального времени: бэкенд на Go (REST и WebSocket, PostgreSQL, Redis) и веб-клиент на React. Личные и групповые чаты, ответы, правка и удаление, реакции, отметки о прочтении, счётчики непрочитанного, поиск по переписке, отправка без сети с автоматическим переподключением, светлая и тёмная темы, полная поддержка клавиатуры и скринридеров. Всё поднимается одной командой `docker compose up`.
 
@@ -100,6 +100,9 @@ Protection and lifecycle:
 
 - per-user message rate limit;
 - slow WebSocket clients удаляются из Hub;
+- WebSocket ping находит мёртвые соединения, а по истечении JWT соединение закрывается;
+- тело запроса ограничено 1 МиБ, медленные HTTP-соединения закрываются по таймауту;
+- если реплика теряла подписку Redis, клиенты переподключаются и перечитывают данные;
 - graceful shutdown закрывает WebSocket clients и PostgreSQL pool.
 
 Веб-клиент:
@@ -491,7 +494,7 @@ Makefile написан под GNU Make на Linux/macOS. Docker startup не з
 - покрытие тестами (итог выводится на странице summary каждого запуска);
 - smoke test двух реплик: доставка между репликами и общий rate limit.
 
-Текущее покрытие: **74,4%** statements (`go test -coverprofile ./...`, с учётом точек входа `cmd/` с 0%). Локально:
+Текущее покрытие: **78,2%** statements (`go test -coverprofile ./...`, с учётом точек входа `cmd/` с 0%). Локально:
 
 ```bash
 make cover                       # покрытие по пакетам и итог
@@ -999,6 +1002,7 @@ invalid_credentials
 invalid_request
 request_too_large
 invalid_id
+invalid_text
 chat_not_found
 message_not_found
 forbidden

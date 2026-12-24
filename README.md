@@ -3,7 +3,7 @@
 [![Backend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/backend.yml)
 [![Frontend](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/frontend.yml)
 [![Containers](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/undndnwnkk/go-vk-messenger/actions/workflows/containers.yml)
-![Coverage](https://img.shields.io/badge/coverage-74.4%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-78.2%25-brightgreen)
 
 Plover is a realtime messenger: a Go backend (REST and WebSocket, PostgreSQL, Redis) and a React web client. Direct and group chats, replies, edits, deletions, reactions, read receipts, unread counters, in-chat search, sending while offline with automatic reconnect, light and dark themes, full keyboard and screen reader support. Everything starts with one `docker compose up`.
 
@@ -100,6 +100,9 @@ Protection and lifecycle:
 
 - per-user message rate limit;
 - slow WebSocket clients are removed;
+- WebSocket pings detect dead connections, and a connection ends when its JWT expires;
+- request bodies are limited to 1 MiB, slow HTTP connections time out;
+- clients reconnect and reload after a replica loses its Redis subscription;
 - graceful shutdown closes active WebSocket clients and the PostgreSQL pool.
 
 Web client:
@@ -505,7 +508,7 @@ Backend checks:
 - test coverage (the total is written to the run summary page);
 - two-replica smoke test: cross-replica delivery and the shared rate limit.
 
-Current coverage: **74.4%** of statements (`go test -coverprofile ./...`, including the `cmd/` entrypoints at 0%). Locally:
+Current coverage: **78.2%** of statements (`go test -coverprofile ./...`, including the `cmd/` entrypoints at 0%). Locally:
 
 ```bash
 make cover                       # per-package and total coverage
@@ -1032,6 +1035,7 @@ invalid_credentials
 invalid_request
 request_too_large
 invalid_id
+invalid_text
 chat_not_found
 message_not_found
 forbidden
