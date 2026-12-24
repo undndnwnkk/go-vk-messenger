@@ -265,7 +265,7 @@ var (
 	ErrInvalidCursor           = errors.New("invalid cursor")
 	ErrEmptySearchQuery        = errors.New("search query cannot be empty")
 	ErrRateLimited             = errors.New("too many messages")
-	ErrRateLimiterUnavailable  = errors.New("message rate limiter unavailable")
+	ErrRateLimiterUnavailable  = errors.New("rate limiter unavailable")
 	ErrInvalidClientMessageID  = errors.New("client_message_id must be 1 to 64 letters, digits, '-' or '_'")
 	ErrClientMessageIDConflict = errors.New("client_message_id was already used in another chat")
 )

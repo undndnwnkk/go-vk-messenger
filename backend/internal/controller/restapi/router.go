@@ -9,6 +9,7 @@ import (
 	"github.com/undndnwnkk/go-vk-messenger/internal/service"
 	"log"
 	"net/http"
+	"net/netip"
 )
 
 type Handler struct {
@@ -21,11 +22,13 @@ type Handler struct {
 	health           HealthChecker
 	wsOriginPatterns []string
 	wsTimeouts       webSocketTimeouts
+	trustedProxies   []netip.Prefix
 }
 
 type Options struct {
 	Middleware       []func(http.Handler) http.Handler
 	WebSocketOrigins []string
+	TrustedProxies   []netip.Prefix
 	webSocket        webSocketTimeouts
 }
 
@@ -43,6 +46,7 @@ func NewHandlerWithOptions(user service.UserService, jwtService *service.JWTServ
 		notifier:         NewMessageNotifier(chat, hub),
 		wsOriginPatterns: webSocketOriginPatterns(opts.WebSocketOrigins),
 		wsTimeouts:       opts.webSocket.withDefaults(),
+		trustedProxies:   opts.TrustedProxies,
 	}
 	r := chi.NewRouter()
 	r.Use(opts.Middleware...)
@@ -168,6 +172,8 @@ func publicError(err error) (int, string, string) {
 		return http.StatusConflict, "client_message_id_conflict", service.ErrClientMessageIDConflict.Error()
 	case errors.Is(err, service.ErrRateLimited):
 		return http.StatusTooManyRequests, "rate_limited", service.ErrRateLimited.Error()
+	case errors.Is(err, service.ErrTooManyLogins):
+		return http.StatusTooManyRequests, "too_many_login_attempts", service.ErrTooManyLogins.Error()
 	case errors.Is(err, service.ErrInvalidMessageID):
 		return http.StatusBadRequest, "invalid_message_id", service.ErrInvalidMessageID.Error()
 	case errors.Is(err, service.ErrInvalidID):

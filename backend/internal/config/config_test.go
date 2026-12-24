@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"testing"
@@ -165,5 +166,35 @@ func TestLoadReadsCORSAllowedOrigins(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "*")
 	if err := NewConfig().Load(); err == nil {
 		t.Fatal("Load accepted wildcard CORS origin")
+	}
+}
+
+func TestLoadTrustedProxies(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    string
+		wantErr bool
+	}{
+		{value: "", want: "[]"},
+		{value: " 172.16.0.0/12, fc00::/7 ,", want: "[172.16.0.0/12 fc00::/7]"},
+		{value: "10.1.2.3/8", want: "[10.0.0.0/8]"},
+		{value: "10.0.0.1", wantErr: true},
+		{value: "nginx", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			t.Setenv("JWT_SECRET", "test-secret")
+			t.Setenv("TRUSTED_PROXIES", tt.value)
+			chdirTemp(t)
+
+			conf := NewConfig()
+			err := conf.Load()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("Load error = %v, want error %v", err, tt.wantErr)
+			}
+			if got := fmt.Sprint(conf.TrustedProxies); err == nil && got != tt.want {
+				t.Fatalf("trusted proxies = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }

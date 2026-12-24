@@ -18,10 +18,28 @@ func NewRedisRateLimiter(client *redis.Client, prefix string) *RedisRateLimiter 
 }
 
 func (l *RedisRateLimiter) Check(ctx context.Context, userID string) (bool, error) {
+	return l.Take(ctx, userID, MessageRateLimitCount, MessageRateLimitWindow)
+}
+
+func (l *RedisRateLimiter) Take(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	allowed, err := slidingWindowScript.Run(ctx, l.client, []string{l.prefix + ":rate:" + userID}, MessageRateLimitWindow.Milliseconds(), MessageRateLimitCount, rand.Text()).Int()
+	allowed, err := slidingWindowScript.Run(ctx, l.client, []string{l.key(key)}, window.Milliseconds(), limit, rand.Text()).Int()
 	return allowed == 1, err
+}
+
+func (l *RedisRateLimiter) Clear(ctx context.Context, keys ...string) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	full := make([]string, len(keys))
+	for i, key := range keys {
+		full[i] = l.key(key)
+	}
+	return l.client.Del(ctx, full...).Err()
+}
+
+func (l *RedisRateLimiter) key(name string) string {
+	return l.prefix + ":rate:" + name
 }
 
 var slidingWindowScript = redis.NewScript(`

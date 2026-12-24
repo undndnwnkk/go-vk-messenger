@@ -49,6 +49,7 @@ func run() error {
 	hub := realtime.NewHub()
 	defer hub.Shutdown()
 	var limiter service.MessageLimiter = service.NewMessageRateLimiter()
+	var logins service.AttemptCounter = service.NewMemoryAttempts(time.Now)
 	if cfg.RedisURL != "" {
 		options, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
@@ -67,18 +68,20 @@ func run() error {
 			return err
 		}
 		defer relay.Close()
-		limiter = service.NewRedisRateLimiter(client, cfg.RedisPrefix)
+		shared := service.NewRedisRateLimiter(client, cfg.RedisPrefix)
+		limiter, logins = shared, shared
 		ready.Checks = append(ready.Checks, func(ctx context.Context) error { return client.Ping(ctx).Err() })
-		log.Println("redis realtime relay and shared rate limiter enabled")
+		log.Println("redis realtime relay and shared rate limiters enabled")
 	}
 	jwt := service.NewJWTService(cfg.JWTConfig.Secret, cfg.JWTConfig.TTL)
-	users := service.NewUserService(repository.NewUserRepository(db), jwt)
+	users := service.NewUserServiceWithLimiter(repository.NewUserRepository(db), jwt, service.NewLoginLimiter(logins))
 	chats := service.NewChatService(repository.NewChatRepository(db), *users)
 	messages := service.NewMessageServiceWithLimiter(repository.NewMessageRepository(db), *chats, limiter)
 	metrics := observability.New(hub)
 	handler := restapi.NewHandlerWithOptions(*users, jwt, ready, *chats, *messages, hub, restapi.Options{
 		Middleware:       []func(http.Handler) http.Handler{metrics.Middleware, restapi.CORSMiddleware(cfg.CORSAllowedOrigins)},
 		WebSocketOrigins: cfg.CORSAllowedOrigins,
+		TrustedProxies:   cfg.TrustedProxies,
 	})
 	api := newAPIServer(cfg.HTTPAddr(), handler)
 	metricsMux := http.NewServeMux()

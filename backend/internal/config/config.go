@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/joho/godotenv"
 	"log"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -20,6 +21,7 @@ type Config struct {
 	RedisPrefix        string
 	MetricsAddr        string
 	CORSAllowedOrigins []string
+	TrustedProxies     []netip.Prefix
 }
 
 type HTTPConfig struct {
@@ -87,7 +89,28 @@ func (c *Config) Load() error {
 		return fmt.Errorf("invalid CORS_ALLOWED_ORIGINS: %w", err)
 	}
 	c.CORSAllowedOrigins = origins
+	proxies, err := parseTrustedProxies(getEnv("TRUSTED_PROXIES", ""))
+	if err != nil {
+		return fmt.Errorf("invalid TRUSTED_PROXIES: %w", err)
+	}
+	c.TrustedProxies = proxies
 	return nil
+}
+
+func parseTrustedProxies(value string) ([]netip.Prefix, error) {
+	var proxies []netip.Prefix
+	for _, raw := range strings.Split(value, ",") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%q is not a CIDR like 172.16.0.0/12", raw)
+		}
+		proxies = append(proxies, prefix.Masked())
+	}
+	return proxies, nil
 }
 
 func parseAllowedOrigins(value string) ([]string, error) {
